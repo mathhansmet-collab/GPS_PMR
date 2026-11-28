@@ -1322,6 +1322,26 @@
     body.glove-mode .habit-go { min-height: 68px; } body.glove-mode .habit-cta { padding: 12px 14px; }
     body.large-mode .habit-t, body.txt-xl .habit-t { font-size: 17px; } body.hc .habit-banner { border-width: 4px; }
     @media (max-width: 400px) { .habit-go { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "cta"; } .habit-cta { justify-self: stretch; text-align: center; } }
+    /* ===== Légende ⟷ zoom : côte à côte, même axe en bas à droite (bottom/right 16 px), écart 10 px ===== */
+    :root { --zoom-w: 42px; --zoom-h: 44px; --corner: 16px; --ctl-gap: 10px; }
+    @media (pointer: coarse) { :root { --zoom-w: 48px; --zoom-h: 48px; } }
+    .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin: 0 var(--corner) var(--corner) 0; }
+    body .legend {
+      bottom: var(--corner); right: calc(var(--corner) + var(--zoom-w) + var(--ctl-gap));       /* à gauche de la colonne + / − */
+      flex-direction: column; flex-wrap: nowrap; gap: 6px; align-items: stretch;
+      width: max-content; max-width: 240px; max-height: 40vh; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain;
+      border-radius: 14px; box-sizing: border-box;
+    }
+    body .legend span { white-space: nowrap; }
+    body .legend.collapsed {                                           /* pilule repliée : même hauteur et même style que les boutons de zoom */
+      flex-direction: row; align-items: center; justify-content: center; gap: 0; overflow: visible;
+      min-height: var(--zoom-h); padding: 0 14px; border-radius: 20px;
+      background: #0F172A !important; color: #fff; border: 1px solid rgba(148,163,184,.45);
+      box-shadow: var(--lg-card-shadow, 0 6px 18px rgba(0,0,0,.16));
+    }
+    body .legend.collapsed .leg-title { color: #fff; font-size: 13px; white-space: nowrap; }
+    body .legend:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+    body .legend .leg-fold { position: sticky; bottom: 0; background: inherit; }
     /* ===== nav-plus : jauge de dénivelé, bouton obstacle, fiche d'accessibilité ===== */
     .sg { border: 2px solid var(--border); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; background: var(--card2); color: var(--text); font-size: 14px; }
     .sg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -2394,6 +2414,20 @@
     }
     map.once("load", placeZoomCtrl);
     window.addEventListener("resize", () => { clearTimeout(placeZoomCtrl._t); placeZoomCtrl._t = setTimeout(placeZoomCtrl, 200); });
+    // La pilule « Légende » suit exactement le bloc + / − (même bas, écart 10 px) même si l'attribution MapLibre le décale
+    function alignLegend() {
+      try {
+        const l = document.getElementById("legend"), g = document.querySelector(".maplibregl-ctrl-bottom-right .maplibregl-ctrl-group");
+        if (!l || !g || getComputedStyle(l).display === "none") return;
+        const r = g.getBoundingClientRect(); if (!r.width) return;
+        const bh = g.querySelector("button"); if (bh) { const q = bh.getBoundingClientRect(); l.style.setProperty("--zoom-w", Math.round(q.width) + "px"); l.style.setProperty("--zoom-h", Math.round(q.height) + "px"); }   // même module que les boutons réels
+        l.style.bottom = Math.max(0, Math.round(window.innerHeight - r.bottom)) + "px";
+        l.style.right = Math.round(window.innerWidth - r.left + 10) + "px";
+      } catch {}
+    }
+    map.once("load", () => { setTimeout(alignLegend, 60); });
+    map.on("resize", () => setTimeout(alignLegend, 60));
+    window.addEventListener("resize", () => setTimeout(alignLegend, 260));
 
     // Si l'utilisateur déplace la carte pendant le guidage, on arrête de la recentrer (bouton 🎯 pour reprendre)
     map.on("dragstart", () => {
@@ -7971,6 +8005,7 @@
       const l = document.getElementById("legend");
       const c = l.classList.toggle("collapsed");
       try { localStorage.setItem("gps_pmr_legend", c ? "1" : "0"); } catch {}
+      try { alignLegend(); } catch {}
     }
     function openHelp() { const d = document.getElementById("helpDlg"); if (d.showModal) d.showModal(); }
 
