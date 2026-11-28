@@ -1281,6 +1281,28 @@
     .sidebar .slot-row .slot-btn { flex: 1 1 56px; min-width: 0; }
     body.glove-mode .sidebar .slot-row .slot-btn { min-width: 0; }
     @media (max-width: 340px) { .sidebar .vote-bar, .mode-tabs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .glove-ctl { grid-template-columns: repeat(3, 48px); gap: 8px; } }
+    /* ===== Trajets habituels + annonces (v68) ===== */
+    .habit-banner { margin: 6px 0 8px; padding: 10px; border-radius: 14px; background: var(--card2); border: 2px solid #007aff; box-sizing: border-box; max-width: 100%; }
+    .habit-banner[hidden], .habit-banner [hidden] { display: none; }
+    .habit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .habit-head h3 { margin: 0; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+    .habit-x { flex: 0 0 auto; min-width: 44px; min-height: 44px; border-radius: 12px; }
+    .habit-from { margin: 2px 0 6px; font-size: 12.5px; color: var(--sub); overflow-wrap: anywhere; }
+    .habit-list, .habit-mgr { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .habit-go { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t cta" "s cta"; gap: 2px 10px; align-items: center; width: 100%; box-sizing: border-box; min-height: 56px; padding: 10px 12px; text-align: left; white-space: normal; border-radius: 12px; }
+    .habit-t { grid-area: t; font-weight: 800; font-size: 15px; overflow-wrap: anywhere; }
+    .habit-s { grid-area: s; font-size: 12.5px; opacity: .8; overflow-wrap: anywhere; }
+    .habit-cta { grid-area: cta; font-weight: 800; white-space: nowrap; padding: 8px 10px; border-radius: 10px; background: #007aff; color: #fff; }
+    .habit-manage { margin-top: 8px; min-height: 44px; width: 100%; white-space: normal; }
+    .habit-sw { display: flex; gap: 10px; align-items: center; margin: 8px 0; min-height: 44px; font-size: 14px; }
+    .habit-sw input { width: 24px; height: 24px; flex: 0 0 auto; }
+    .habit-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .habit-row-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 180px; font-size: 13.5px; overflow-wrap: anywhere; }
+    .habit-row button { min-height: 44px; white-space: normal; }
+    .habit-empty { padding: 10px 0; font-size: 13.5px; }
+    body.glove-mode .habit-go { min-height: 68px; } body.glove-mode .habit-cta { padding: 12px 14px; }
+    body.large-mode .habit-t, body.txt-xl .habit-t { font-size: 17px; } body.hc .habit-banner { border-width: 4px; }
+    @media (max-width: 400px) { .habit-go { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "cta"; } .habit-cta { justify-self: stretch; text-align: center; } }
   </style>
 </head>
 <body>
@@ -1624,6 +1646,14 @@
     <select id="reportDays"><option value="1">1 jour</option><option value="3">3 jours</option><option value="14" selected>14 jours</option><option value="60">60 jours</option></select>
     <div class="row" style="gap:6px;margin-top:10px;"><button id="reportOk" class="go">Signaler</button><button id="reportCancel">Annuler</button></div>
   </dialog>
+  <dialog id="habitDlg" class="big-dlg" aria-labelledby="habitDlgTitle">
+    <h2 id="habitDlgTitle">🧠 Trajets appris</h2>
+    <p class="sub">Ces trajets restent <b>sur cet appareil</b> : aucun compte, aucun envoi. Ils s'ajoutent quand vous lancez un guidage et sont proposés quand vous repartez du même endroit.</p>
+    <label class="habit-sw"><input type="checkbox" id="habitOn" checked> Apprendre et proposer mes trajets habituels</label>
+    <label class="habit-sw"><input type="checkbox" id="svGeoOn" checked> Compléter les noms de rues manquants (API Adresse, data.gouv.fr)</label>
+    <ul id="habitMgrList" class="habit-mgr"></ul>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;"><button type="button" data-habit="reset">♻️ Réinitialiser l'apprentissage</button><button type="button" onclick="gid('habitDlg').close()">Fermer</button></div>
+  </dialog>
   <dialog id="aboutDlg" class="big-dlg" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">À propos, données et vie privée</h2>
     <p class="sub"><a href="accueil.html" target="_blank" rel="noopener">📄 Page de présentation et guide d'installation</a></p>
@@ -1635,8 +1665,9 @@
       <p><b>Alerte SOS / contacts</b> : le message n'est envoyé que sur votre action, via votre application de messagerie.</p>
       <p><b>Stockage local</b> : favoris, réglages, packs hors ligne. Effaçables ci-dessous.</p>
       <p><b>Sources et licences</b> : © contributeurs OpenStreetMap (ODbL) — données d'itinéraires, trottoirs, lieux ; fond de carte © CARTO ; calcul Valhalla ; Accèslibre (Licence Ouverte) ; data.gouv.fr / transport.data.gouv.fr (Licence Ouverte) ; altimétrie IGN ; météo Open-Meteo (CC BY 4.0) ; mairie d'Angers / Irigo (données ouvertes).</p>
+    <p><b>Trajets habituels et noms de rues</b> : l'appli retient sur cet appareil (jamais envoyés) vos départs et destinations fréquents pour vous les proposer ; consultez, supprimez ou réinitialisez-les via « Trajets appris ». Pour annoncer le nom d'une rue absent des données de l'itinéraire, l'appli peut interroger l'API Adresse (data.gouv.fr) avec les coordonnées du carrefour concerné ; le résultat est gardé en cache local et cette option se coupe dans « Trajets appris ».</p>
     </div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;"><button onclick="pmrEraseLocalData()">🗑️ Effacer mes données locales</button><button onclick="gid('aboutDlg').close()">Fermer</button></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;"><button onclick="gid('aboutDlg').close();HabitEngine.openManager()">🧠 Trajets appris</button><button onclick="pmrEraseLocalData()">🗑️ Effacer mes données locales</button><button onclick="gid('aboutDlg').close()">Fermer</button></div>
   </dialog>
   <div id="consentBar" role="region" aria-label="Information vie privée" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:10px 12px;border-radius:14px;background:var(--card2);color:var(--text);border:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13px;">
     Cette appli utilise votre position pour vous guider, sans compte ni traceur. <a href="#" onclick="openAbout();return false;" style="color:inherit;text-decoration:underline;">En savoir plus</a>
@@ -1770,6 +1801,8 @@
           <button class="swap-btn" aria-label="Inverser le départ et l'arrivée" onclick="swapOriginAndDest()">⇅</button>
         </div>
         <div class="slot-row" role="group" aria-label="Favoris rapides"></div>
+
+        <section id="habitBanner" class="habit-banner" role="region" aria-label="Trajets habituels depuis ici" hidden></section>
 
         <div id="suggestionsBox" class="suggestions-list" style="display:none;" role="listbox" aria-label="Suggestions d'adresses"></div>
       </div>
@@ -2093,6 +2126,8 @@
   <script src="transit-engine.js"></script>
   <script src="multimodal-router.js"></script>
   <script src="map-engine.js"></script>
+  <script src="street-voice.js"></script>
+  <script src="habit-engine.js"></script>
   <script>
     const DEFAULT_CENTER = [-0.5632, 47.4784];
     const ANGERS_CENTER = { lat: 47.4784, lon: -0.5632 };
@@ -2659,6 +2694,7 @@
     // Traitement unique de chaque nouvelle position (GPS réel OU simulation)
     function onPositionUpdate(lat, lon, gpsHeading, gpsSpeed, accuracy, isSim = false) {
       gpsHealthFix();
+      if (!isSim) { try { HabitEngine.onFix(lat, lon); } catch {} }
       const now = performance.now();
       const dtMs = lastFix ? Math.min(1500, Math.max(250, now - lastFix.ts)) : 0;
 
@@ -2832,7 +2868,8 @@
     // Lecture plus naturelle : abréviations développées
     function ttsClean(s) {
       return String(s || "").replace(/\bBd\.? /g, "boulevard ").replace(/\bAv\.? /g, "avenue ").replace(/\bPl\.? /g, "place ")
-        .replace(/\bImp\.? /g, "impasse ").replace(/\bSt-/g, "Saint-").replace(/\s+/g, " ").trim();
+        .replace(/\bImp\.? /g, "impasse ").replace(/\bSt-/g, "Saint-").replace(/\s+/g, " ").trim()
+        .replace(/^(.*)$/, t => { try { return typeof StreetVoice !== "undefined" ? StreetVoice.cleanSpeech(t) : t; } catch { return t; } });
     }
 
     // Par défaut, la consigne la plus récente remplace celle en cours (une consigne périmée ne sert à rien en marchant).
@@ -3024,6 +3061,47 @@
       };
     }
 
+    // ---- Annonces avec nom de rue (street-voice.js) : « Dans 200 mètres, tournez à droite sur la rue Tarin » ----
+    const SVX = () => (typeof StreetVoice !== "undefined" ? StreetVoice : null);
+    function svSlow() {                                   // fauteuil lent : profil manuel ET allure mesurée < 0,9 m/s (décidé une fois, après ~45 s)
+      if (!nav) return false;
+      if (nav.svSlow == null) {
+        const el = (Date.now() - nav.startedAt) / 1000;
+        if (el >= 45 && nav.progress >= 30) nav.svSlow = profile === "manual" && nav.progress / el < 0.9;
+        else return false;
+      }
+      return nav.svSlow;
+    }
+    function svTiers() {
+      const sv = SVX(), car = activeTransportTab === "car";
+      return sv ? sv.tiers(car, svSlow()) : { far: guidanceTiers(), imminent: 0, now: nowDistance() };
+    }
+    // Alertes PMR situées au niveau de la manœuvre (bateau de trottoir, pente, traversée) : dites juste après « Tournez… »
+    function svTakeAlerts(k) {
+      const list = currentRoute && currentRoute.alerts;
+      if (!list || !list.length || !nav) return "";
+      const at = nav.stepStarts[k], out = [];
+      list.forEach((a, i) => {
+        const key = "al:" + (a.id || i);
+        if (nav.spoken.has(key) || !a.voice || Math.abs(a.along - at) > 30) return;
+        nav.spoken.add(key); out.push(String(a.voice).replace(/[.\s]+$/, ""));
+      });
+      return out.slice(0, 2).join(". ");
+    }
+    // Une alerte légère collée à une manœuvre est annoncée avec elle, pas avant
+    function svDefer(a) {
+      const sv = SVX();
+      if (!sv || !a || a.severity >= 3 || !nav || !currentRoute) return false;
+      const ahead = a.along - nav.progress, now = svTiers().now;
+      for (let k = nav.stepIdx + 1; k < nav.stepStarts.length - 1; k++) {
+        const d = nav.stepStarts[k] - nav.progress;
+        if (d < -5) continue;
+        if (d > ahead + 60) break;
+        if (Math.abs(nav.stepStarts[k] - a.along) <= 30) { const st = currentRoute.steps[k]; return !!st && !st.alightStop && sv.eligible(st) && d > now; }
+      }
+      return false;
+    }
+
     function processGuidance(lat, lon, acc) {
       if (!nav || nav.arrived || !currentRoute) return;
       const car = activeTransportTab === "car";
@@ -3078,12 +3156,25 @@
       announceAlerts(queue);                             // pentes / passages difficiles à venir
       try { detourWatch(); } catch {}                    // passage infranchissable devant : détour proposé
 
-      // 4. Après une manœuvre sur un long tronçon : « Continuez sur 800 mètres »
+      // 4. Après une manœuvre sur un long tronçon : « Continuez sur la rue Tarin pendant 800 mètres »
+      let svLead = "";
       if (nav.stepIdx !== prevIdx) {
         const done = steps[nav.stepIdx];
         const nextStart = nav.stepStarts[nav.stepIdx + 1];
         { const n = steps[nav.stepIdx + 1], dd = nextStart != null ? nextStart - nav.progress : 0; if (n && dd > 250) watchStepNotify(n, dd); }   // long tronçon : la montre est prévenue de la prochaine consigne
-        if (done && done.verbalPost && nextStart != null && nextStart - nav.progress > 150) {
+        // Confirmation après le virage : « Continuez sur la rue Tarin pendant 300 mètres »
+        const remStep = nextStart != null ? nextStart - nav.progress : 0;
+        let post = null;
+        try {
+          const sv = SVX(), far0 = svTiers().far[0];
+          if (sv && nextStart != null && !mmOnboard()) {
+            const sc = { coords: currentRoute.coords };
+            if (remStep > far0 + 40) post = sv.after(steps, nav.stepIdx, remStep, sc);
+            else if (remStep > 60 && remStep <= far0) svLead = sv.lead(steps, nav.stepIdx, sc) || "";   // tronçon court : rappel de la rue avant l'annonce suivante
+          }
+        } catch {}
+        if (post) speakFR(post, queue);
+        else if (!svLead && done && done.verbalPost && nextStart != null && nextStart - nav.progress > 150) {
           speakFR(done.verbalPost, queue);
         }
       }
@@ -3093,17 +3184,33 @@
       const lastIdx = steps.length - 1;
       if (next < lastIdx) {
         const dist = nav.stepStarts[next] - nav.progress;
-        const crossed = guidanceTiers().filter(t => dist <= t && !nav.spoken.has(next + ":" + t));
+        const T = svTiers(), sv = SVX(), st = steps[next], sc = { coords: currentRoute.coords };
+        try { if (sv) sv.prefetch(currentRoute, next, 4); } catch {}                  // noms de rues manquants : repli par API Adresse (en cache ensuite)
+        // a) approche : « Dans 200 mètres, tournez à droite sur la rue Tarin »
+        const crossed = T.far.filter(t => dist <= t && !nav.spoken.has(next + ":" + t));
         if (crossed.length) {
           crossed.forEach(t => nav.spoken.add(next + ":" + t));
-          if (dist > nowDistance() && !steps[next].alightStop) speakFR(`Dans ${distanceWords(dist)}, ${lowerFirst(steps[next].instruction)}`, queue);
-          if (crossed.includes(guidanceTiers()[1])) watchStepNotify(steps[next], dist);
+          if (dist > T.imminent && !st.alightStop) {
+            let txt = null; try { txt = sv && sv.approach(steps, next, dist, sc); } catch {}
+            speakFR((svLead ? svLead + " " : "") + (txt || `Dans ${distanceWords(dist)}, ${lowerFirst(st.instruction)}`), queue);
+          }
+          if (crossed.includes(T.far[T.far.length - 1])) watchStepNotify(st, dist);
         }
-        if (dist <= nowDistance() && !nav.spoken.has(next + ":now")) {
+        // b) imminent (~35 m) : « Tournez à droite sur la rue Tarin. » + alerte PMR de l'intersection
+        if (dist <= T.imminent && !nav.spoken.has(next + ":imm")) {
+          nav.spoken.add(next + ":imm");
+          if (!st.alightStop) {
+            let txt = null; try { txt = sv && sv.imminent(steps, next, svTakeAlerts(next), sc); } catch {}
+            if (txt) speakFR(txt);
+          }
+        }
+        // c) maintenant : vibration + montre (et consigne d'origine pour les étapes non gérées par street-voice : transport en commun…)
+        if (dist <= T.now && !nav.spoken.has(next + ":now")) {
           nav.spoken.add(next + ":now");
-          if (!steps[next].alightStop) speakFR(steps[next].instruction);
+          let handled = false; try { handled = !!(sv && sv.eligible(st) && sv.actionPhrase(steps, next, sc)); } catch {}
+          if (!st.alightStop && !handled) speakFR(st.instruction);
           if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(VIB.turn);
-          watchStepNotify(steps[next], 0);
+          watchStepNotify(st, 0);
         }
       } else if (next === lastIdx) {
         // Dernière « manœuvre » = arrivée : un rappel à 50 m
@@ -3118,9 +3225,10 @@
         const tgt = steps[Math.min(next, lastIdx)];
         const nd = (nav.stepStarts[Math.min(next, lastIdx)] != null ? nav.stepStarts[Math.min(next, lastIdx)] : nav.geo.total) - nav.progress;
         if (tgt && nd > (car ? 150 : 55)) {
-          const st = steps[nav.stepIdx] && steps[nav.stepIdx].street;
-          const lead = st ? `Continuez sur ${st}.` : "Continuez tout droit.";
-          const what = next >= lastIdx ? "vous arriverez à destination" : lowerFirst(tgt.instruction);
+          let lead = null, what = null;
+          try { const sv = SVX(); if (sv) { const sc = { coords: currentRoute.coords }; lead = sv.lead(steps, nav.stepIdx, sc); if (next < lastIdx) what = sv.actionPhrase(steps, next, sc); } } catch {}
+          if (!lead) { const st = steps[nav.stepIdx] && steps[nav.stepIdx].street; lead = st ? `Continuez sur ${st}.` : "Continuez tout droit."; }
+          if (!what) what = next >= lastIdx ? "vous arriverez à destination" : lowerFirst(tgt.instruction);
           speakFR(`${lead} Dans ${distanceWords(nd)}, ${what}`, true);
         }
       }
@@ -3128,6 +3236,61 @@
       updateHud();
     }
     // ===== GUIDANCE-CORE-END =====
+
+    // =====================================================================================
+    // TRAJETS HABITUELS (habit-engine.js) : apprentissage 100 % local, bandeau « depuis ici », 1 clic
+    // =====================================================================================
+    function habitMode() { return activeTransportTab === "car" ? "car" : (variants && variants.sel === "multi" ? "multi" : "wheelchair"); }
+    let habitCur = null;
+    function habitTidyAddr(a) { return String(a || "").replace(/\s+\d{5}\b.*$/, "").trim(); }
+    function habitStart() {
+      habitCur = null;
+      if (typeof HabitEngine === "undefined" || !currentRoute || simActive) return;
+      const o = currentRoute.options || {};
+      if (o.isReroute || o.isCarReturn || o.isParkingRoute) return;
+      const od = o.origDest || {};
+      const to = { lat: od.lat != null ? od.lat : currentRoute.destLat, lon: od.lon != null ? od.lon : currentRoute.destLon, name: od.name || currentRoute.destName || "" };
+      const [oLon, oLat] = getOriginCoordinate();
+      const from = { lat: oLat, lon: oLon, name: selectedOrigin && !selectedOrigin.isGPS ? selectedOrigin.name : "" };
+      const id = HabitEngine.record({ from, to, mode: habitMode(), variant: variants && variants.sel || "balanced", offered: (variants && variants.list || []).map(v => v.key) });
+      habitCur = id;
+      if (id && typeof StreetVoice !== "undefined") {            // adresses lisibles, en arrière-plan (facultatif, mises en cache)
+        StreetVoice.reverseAddress(from.lat, from.lon).then(a => { if (a) HabitEngine.patch(id, t => { if (!t.from.addr) t.from.addr = a; if (!t.from.name) t.from.name = habitTidyAddr(a); }); }).catch(() => {});
+        StreetVoice.reverseAddress(to.lat, to.lon).then(a => { if (a) HabitEngine.patch(id, t => { if (!t.to.addr) t.to.addr = a; }); }).catch(() => {});
+      }
+    }
+    function habitArrived() { if (habitCur && typeof HabitEngine !== "undefined") { HabitEngine.confirmArrival(habitCur); habitCur = null; } }
+    // « Y aller » en 1 clic : calcule puis démarre le guidage (le multimodal reste à confirmer : la variante se choisit sur l'écran)
+    async function habitGo(tr) {
+      try { startCompass(); } catch {}                       // permissions iOS : dans le geste de l'utilisateur
+      const m = Object.keys(tr.modes || {}).sort((a, b) => tr.modes[b] - tr.modes[a])[0] || "wheelchair";
+      const want = m === "car" ? "car" : "wheelchair";
+      if (activeTransportTab !== want) switchModeTab(want);
+      switchTab("map");
+      await routeTo(tr.to.lat, tr.to.lon, tr.to.name || HabitEngine.title(tr), {});
+      if (!currentRoute || isNavigating) return;
+      if (m === "multi") { navToast("🚇 Trajet habituel en multimodal : choisissez la variante « Multimodal PMR », puis démarrez.", 9000); return; }
+      const pk = Object.keys(tr.variants || {}).sort((a, b) => tr.variants[b] - tr.variants[a])[0];
+      if (pk && pk !== "balanced" && pk !== "multi") {
+        for (let i = 0; i < 10 && !variants.list.some(v => v.key === pk); i++) await new Promise(r => setTimeout(r, 250));
+        try { selectRouteVariant(pk); } catch {}
+      }
+      if (currentRoute && !isNavigating) startGuidance();
+    }
+    function habitInit() {
+      try {
+        if (typeof HabitEngine === "undefined") return;
+        HabitEngine.bind({
+          getPos: () => (selectedOrigin && !selectedOrigin.isGPS && selectedOrigin.lat != null) ? { lat: selectedOrigin.lat, lon: selectedOrigin.lon } : (userPos ? { lat: userPos.lat, lon: userPos.lon } : null),
+          go: habitGo, speak: (t, q) => speakFR(t, q), toast: m => navToast(m, 5000), isNavigating: () => !!isNavigating,
+          reverseAddress: (a, b) => (typeof StreetVoice !== "undefined" ? StreetVoice.reverseAddress(a, b) : Promise.resolve(null))
+        });
+        const g = gid("svGeoOn");
+        if (g) { try { g.checked = localStorage.getItem("gps_pmr_sv_geo") !== "0"; } catch {} g.addEventListener("change", () => { try { localStorage.setItem("gps_pmr_sv_geo", g.checked ? "1" : "0"); } catch {} }); }
+        if (typeof StreetVoice !== "undefined" && typeof distanceWords === "function") StreetVoice.configure({ distWords: distanceWords });
+      } catch (e) { console.warn("HabitEngine", e); }
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", habitInit); else setTimeout(habitInit, 0);
 
     // Icône de manœuvre (types Valhalla)
     function maneuverIcon(step) {
@@ -3207,6 +3370,7 @@
       nav.arrived = true;
       if (currentRoute && currentRoute.options && currentRoute.options.isParkingRoute && currentRoute.options.finalDestLat != null) { pkParked(); return; }
       if (!simActive && currentRoute) addHistory(currentRoute.destLat, currentRoute.destLon, currentRoute.destName, true);
+      try { habitArrived(); } catch {}
       if (!simActive) onArrivedSafety();
       stopSimulation();
       const backToCar = currentRoute && currentRoute.options && currentRoute.options.isCarReturn;
@@ -4460,6 +4624,7 @@
       for (let i = 0; i < list.length; i++) {
         const key = "al:" + (list[i].id || i);
         if (nav.spoken.has(key)) continue;
+        if (svDefer(list[i])) continue;                          // annoncée avec la manœuvre (« Tournez… », puis l'alerte)
         const ahead = list[i].along - nav.progress;
         if (ahead <= (list[i].severity >= 3 ? 70 : 45) && ahead > -10) {
           nav.spoken.add(key);
@@ -6778,6 +6943,7 @@
           type: m.type,
           verbalPost: m.verbal_post_transition_instruction || "",
           street: (m.street_names && m.street_names[0]) || "",
+          streets: (m.street_names || []).slice(0, 3), beginStreet: (m.begin_street_names && m.begin_street_names[0]) || "", exit: m.roundabout_exit_count || 0,
           beginIdx: m.begin_shape_index ?? 0,
           endIdx: m.end_shape_index ?? (coords.length - 1)
         }));
@@ -7017,6 +7183,7 @@
       startBackgroundKeepAlive();
 
       beginGuidanceState();
+      if (!simulated) { try { habitStart(); } catch {} }
       gpsHealthStart();
       if (!simulated && safety.autoShare && getSupabaseConfig().enabled && !live.active) { live.auto = true; startLiveShare("moving"); }
       const steps = currentRoute.steps;
@@ -7684,6 +7851,7 @@
         instruction: m.instruction, distance: Math.round(m.length * 1000), type: m.type,
         verbalPost: m.verbal_post_transition_instruction || "",
         street: (m.street_names && m.street_names[0]) || "",
+          streets: (m.street_names || []).slice(0, 3), beginStreet: (m.begin_street_names && m.begin_street_names[0]) || "", exit: m.roundabout_exit_count || 0,
         beginIdx: m.begin_shape_index ?? 0, endIdx: m.end_shape_index ?? (coords.length - 1)
       }));
       return { coords, steps, timeSec: data.trip.summary.time, lengthM: Math.round(data.trip.summary.length * 1000) };
@@ -10052,6 +10220,12 @@
       return false;
     }
     async function voiceHandle(T, field, alts) {
+      // « trajet habituel », « aller à la boucherie » : trajets appris (HabitEngine), sinon recherche normale
+      if (field === "dest") {
+        try {
+          if (typeof HabitEngine !== "undefined" && await HabitEngine.voice(T)) { const inp = gid(fieldId(field)); if (inp && inp.value === T) inp.value = voice.prevVal || ""; return; }
+        } catch {}
+      }
       const p = parseVoiceTrip(T, field);
       if (!p.origin && !p.dest) return;
       if (p.origin && p.dest) selectedDest = null;                 // évite un calcul intermédiaire avec l'ancienne destination
@@ -11422,6 +11596,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     async function pmrEraseLocalData() {
       if (!confirm("Effacer toutes les données enregistrées sur cet appareil (favoris, réglages, packs hors ligne, signalements locaux) ?")) return;
       try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(gps_pmr|angers_|pmr_|acceslibre_|sb_)/.test(k)) ks.push(k); } ks.forEach(k => localStorage.removeItem(k)); } catch {}
+      try { HabitEngine.reload(); HabitEngine.hide(); if (typeof StreetVoice !== "undefined") StreetVoice.cacheClear(); } catch {}
       try { if (window.caches) for (const k of await caches.keys()) if (/^gps-pmr-(data|pmrpack)/.test(k)) await caches.delete(k); } catch {}
       try { if (window.indexedDB) indexedDB.deleteDatabase("gpspmr_offline"); } catch {}
       setStatus("🗑️ Données locales effacées.", "ok");
