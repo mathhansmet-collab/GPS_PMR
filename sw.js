@@ -1,4 +1,4 @@
-// sw.js — GPS PMR (PWA) · v12 (cache applicatif gps-pmr-app-v12)
+// sw.js — GPS PMR (PWA) · v13 (cache applicatif gps-pmr-app-v13)
 // À placer À CÔTÉ de index.html (ex. https://<compte>.github.io/GPS_PMR/sw.js). Servi en HTTPS, portée = son dossier.
 //
 // Stratégies :
@@ -11,7 +11,7 @@
 // Les requêtes POST (Overpass, Valhalla, Supabase écriture) ne passent jamais par le cache ; l'application mémorise
 // elle-même lieux et dernier itinéraire (IndexedDB / localStorage).
 
-const APP_CACHE  = "gps-pmr-app-v12";
+const APP_CACHE  = "gps-pmr-app-v13";
 const TILE_CACHE = "gps-pmr-tiles-v1";
 const DATA_CACHE = "gps-pmr-data-v1";
 const MAX_TILES = 3000;   // = plafond du téléchargement de zone (sinon les premières tuiles d'un pack seraient effacées)
@@ -87,16 +87,18 @@ async function trim(name, max) {
 // Réseau d'abord ; si le réseau échoue ou dépasse `ms`, on sert la copie locale (le réseau continue et met la copie à jour)
 async function networkFirst(req, cacheName, ms, fallbackKeys = []) {
   const cache = await caches.open(cacheName);
+  // Navigation avec paramètres (ex. index.html?raccourci=lieux) : la copie hors-ligne est cherchée sans la partie « ? »
+  const MATCH = req.mode === "navigate" ? { ignoreSearch: true } : undefined;
   const net = fetch(req).then(res => { if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone()).then(() => cacheName === DATA_CACHE && trim(DATA_CACHE, MAX_DATA)); return res; });
   const timer = new Promise(r => setTimeout(() => r(null), ms));
   try {
     const first = await Promise.race([net.catch(() => null), timer]);
     if (first) return first;
-    const hit = await cache.match(req);
+    const hit = await cache.match(req, MATCH);
     if (hit) return hit;
     return await net;                                   // pas de copie : on attend le réseau
   } catch {
-    const hit = (await cache.match(req)) || (await Promise.all(fallbackKeys.map(k => cache.match(k)))).find(Boolean);
+    const hit = (await cache.match(req, MATCH)) || (await Promise.all(fallbackKeys.map(k => cache.match(k)))).find(Boolean);
     return hit || Response.error();
   }
 }

@@ -1182,7 +1182,7 @@
   </style>
 </head>
 <body>
-  <div id="map" aria-label="Carte interactive GPS PMR"></div>
+  <div id="map" role="region" aria-label="Carte interactive GPS PMR"></div>
 
   <!-- HUD de guidage (visible seulement en mode navigation) -->
   <div id="navHud" class="nav-hud" role="status" aria-live="polite">
@@ -1216,7 +1216,7 @@
     <div class="veil-top"><span id="veilBatt"></span><span>📡 GPS</span></div>
     <div id="veilNext" class="veil-next"></div>
   </div>
-  <div id="gloveCtl" class="glove-ctl" hidden aria-label="Commandes de carte pour gants">
+  <div id="gloveCtl" class="glove-ctl" hidden role="region" aria-label="Commandes de carte pour gants">
     <button type="button" onclick="gloveZoom(1)" aria-label="Zoom avant">+</button>
     <button type="button" onclick="glovePan(0,-160)" aria-label="Déplacer la carte vers le haut">↑</button>
     <button type="button" onclick="gloveZoom(-1)" aria-label="Zoom arrière">−</button>
@@ -1353,7 +1353,7 @@
   </div>
 
   <div class="floating-right">
-    <div class="toolbar" role="toolbar" aria-label="Outils de la carte">
+    <div class="toolbar" role="region" aria-label="Outils de la carte">
       <button id="layersBtn" class="pill-bar" onclick="toggleLayersPanel()" aria-expanded="false" aria-controls="layerToggles" aria-label="Afficher ou masquer les filtres de la carte" title="Filtres (C)"><span class="ico"><svg viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true" style="vertical-align:-0.15em"><path d="M3 4.5h18l-7 8.2v6.3l-4 2v-8.3z" fill="#007aff" stroke="#007aff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="lbl">Filtres</span></button>
       <!-- Mobile : « Réglages » regroupe les pilules secondaires (sur PC le menu est transparent : display: contents) -->
       <button id="settingsBtn" class="pill-bar" onclick="toggleSettingsMenu()" aria-expanded="false" aria-controls="tbMenu" aria-label="Réglages de l'affichage" title="Réglages"><span class="ico">⚙️</span><span class="lbl">Réglages</span></button>
@@ -1588,7 +1588,7 @@
   </div>
   <div id="watchBubble" class="watch-bubble" role="status" hidden></div>
   <aside class="sidebar" role="region" aria-label="Panneau de navigation et pratiques PMR">
-    <div class="sheet-handle" id="sheetHandle" role="separator" aria-label="Poignée : faire glisser pour agrandir ou réduire le panneau" tabindex="0"><i></i></div>
+    <div class="sheet-handle" id="sheetHandle" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="Panneau en position moyenne" aria-label="Taille du panneau : flèches haut et bas pour agrandir ou réduire" tabindex="0"><i></i></div>
     <div class="row between sheet-header" id="sheetHeader">
       <div>
         <h1>GPS PMR</h1>
@@ -1735,16 +1735,16 @@
       <!-- 4 ONGLETS : FAUTEUIL | VOITURE | BUS | TRAMWAY -->
       <div class="mode-shell">
         <div class="mode-tabs-4" role="tablist" aria-label="Mode de déplacement">
-          <button id="modeTabWheelchair" class="active-wc" onclick="switchModeTab('wheelchair')" aria-label="Mode fauteuil roulant">
+          <button id="modeTabWheelchair" class="active-wc" role="tab" aria-selected="true" onclick="switchModeTab('wheelchair')" aria-label="Mode fauteuil roulant">
             <span class="m-ico" aria-hidden="true">♿</span><span>Fauteuil</span>
           </button>
-          <button id="modeTabCar" onclick="switchModeTab('car')" aria-label="Mode voiture avec parking PMR">
+          <button id="modeTabCar" role="tab" aria-selected="false" onclick="switchModeTab('car')" aria-label="Mode voiture avec parking PMR">
             <span class="m-ico" aria-hidden="true">🚗</span><span>Voiture</span>
           </button>
-          <button id="modeTabBus" onclick="switchModeTab('bus')" aria-label="Arrêts et lignes de bus">
+          <button id="modeTabBus" role="tab" aria-selected="false" onclick="switchModeTab('bus')" aria-label="Arrêts et lignes de bus">
             <span class="m-ico" aria-hidden="true">🚌</span><span>Bus</span>
           </button>
-          <button id="modeTabTram" onclick="switchModeTab('tram')" aria-label="Stations tramway, métro et gares">
+          <button id="modeTabTram" role="tab" aria-selected="false" onclick="switchModeTab('tram')" aria-label="Stations tramway, métro et gares">
             <span class="m-ico" aria-hidden="true">🚊</span><span>Tramway</span>
           </button>
         </div>
@@ -1826,7 +1826,7 @@
           <button id="placesToggle" onclick="togglePlacesCard()" aria-expanded="true" aria-label="Replier ou déplier mes lieux">▾</button>
         </div>
         <input id="placesFilter" type="search" placeholder="🔎 Filtrer mes lieux…" aria-label="Filtrer mes lieux" oninput="renderPlaces()" />
-        <div id="placesBody" role="list"></div>
+        <div id="placesBody"></div>
         <div class="places-foot" id="placesFoot"></div>
         <input type="file" id="placesImport" accept="application/json,.json" style="display:none" onchange="importPlaces(this)" />
       </div>
@@ -3941,7 +3941,7 @@
       pkReturnRefresh();
       if (!toCar) navToast("Emplacement de la voiture libéré", 3500);
     }
-    setTimeout(function boot() { try { pkShowParkedMarker(); pkReturnRefresh(); } catch { setTimeout(boot, 600); } }, 800);
+    let _pkBoot = 0; setTimeout(function boot() { try { pkShowParkedMarker(); pkReturnRefresh(); } catch { if (++_pkBoot < 20) setTimeout(boot, 600); } }, 800);
 
     function clearParkingProposal() {
       if (parkingSearchAbort) parkingSearchAbort.abort();
@@ -3967,6 +3967,7 @@
       document.getElementById("modeTabCar").className        = mode === "car" ? "active-car" : "";
       document.getElementById("modeTabBus").className        = mode === "bus" ? "active-bus" : "";
       document.getElementById("modeTabTram").className       = mode === "tram" ? "active-tram" : "";
+      for (const [tid, tm] of [["modeTabWheelchair", "wheelchair"], ["modeTabCar", "car"], ["modeTabBus", "bus"], ["modeTabTram", "tram"]]) document.getElementById(tid).setAttribute("aria-selected", String(mode === tm));
 
       if (mode !== "car") clearParkingProposal();
       else renderCarParkingsNearTarget();
@@ -7130,6 +7131,7 @@
       const q = list.length > 6 ? flt.value.trim().toLowerCase() : "";
       const rows = list.filter(x => !q || x.name.toLowerCase().includes(q));
       body.innerHTML = "";
+      if (rows.length) body.setAttribute("role", "list"); else body.removeAttribute("role");   // une liste ARIA vide est invalide : le rôle n'existe que s'il y a des lignes
       if (!rows.length) {
         body.innerHTML = placesTab === "fav"
           ? '<div class="places-empty">Aucun favori pour l\'instant.<br>Touchez ☆ à côté de la destination, ou ☆ dans une suggestion, ou faites un appui long sur la carte.</div>'
@@ -7276,7 +7278,10 @@
       document.body.classList.toggle("sheet-min", isMobileLayout() && px <= s[0] + 8);   // cran réduit : en-tête + destination seulement
       if (remember) { try { localStorage.setItem("gps_pmr_sheet", String(s.findIndex(v => Math.abs(v - px) < 2))); } catch {} }
     }
-    function snapSheet(idx) { setSheet(sheetSnaps()[Math.max(0, Math.min(2, idx))]); }
+    function snapSheet(idx) {
+      const i = Math.max(0, Math.min(2, idx)); setSheet(sheetSnaps()[i]);
+      try { const h = document.getElementById("sheetHandle"); h.setAttribute("aria-valuenow", String(i)); h.setAttribute("aria-valuetext", ["Panneau réduit", "Panneau en position moyenne", "Panneau agrandi"][i]); } catch {}
+    }
     function nearestSnap(px, dir) {
       const s = sheetSnaps();
       let best = 0;
