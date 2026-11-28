@@ -544,6 +544,12 @@
     :root { --sheet-h: 52dvh; --safe-b: env(safe-area-inset-bottom, 0px); }
     .sheet-handle { display: none; }
     .sb-collapse { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 10px; font-size: 15px; flex-shrink: 0; }
+    .sheet-actions { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .sheet-actions .city-btn { min-width: 0; }
+    .sb-collapse { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
+    .sb-arrow { display: inline-block; transition: transform 0.25s ease; }
+    body.sb-collapsed .sb-arrow { transform: rotate(180deg); }
+    @media (prefers-reduced-motion: reduce) { .sb-arrow { transition: none; } }
     .sb-open {
       display: none; position: absolute; top: 14px; left: 14px; z-index: 11; width: 46px; height: 46px; border-radius: 14px;
       font-size: 20px; padding: 0; background: var(--bg); box-shadow: 0 6px 20px rgba(0,0,0,0.22);
@@ -1734,14 +1740,14 @@
     <div class="w-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   </div>
   <div id="watchBubble" class="watch-bubble" role="status" hidden></div>
-  <aside class="sidebar" role="region" aria-label="Panneau de navigation et pratiques PMR">
+  <aside id="sidebar" class="sidebar" role="region" aria-label="Panneau de navigation et pratiques PMR">
     <div class="sheet-handle" id="sheetHandle" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="Panneau en position moyenne" aria-label="Taille du panneau : flèches haut et bas pour agrandir ou réduire" tabindex="0"><i></i></div>
     <div class="row between sheet-header" id="sheetHeader">
       <div>
         <h1>GPS PMR</h1>
         <div id="globalStats" class="sub">France • Détection de la zone…</div>
       </div>
-      <div class="row" style="gap:6px;"><button id="zoneCityBadge" type="button" class="badge b-gov city-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cityPop" aria-label="Changer de ville, ville actuelle : France" title="Changer de ville"><span class="city-lbl">🇫🇷 France</span><span class="city-ico" aria-hidden="true">⌕ ▾</span></button><button class="sb-collapse" onclick="toggleSidebar()" aria-label="Replier le panneau" title="Replier le panneau (S)">◀</button></div>
+      <div class="row sheet-actions"><button id="zoneCityBadge" type="button" class="badge b-gov city-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cityPop" aria-label="Changer de ville, ville actuelle : France" title="Changer de ville"><span class="city-lbl">🇫🇷 France</span><span class="city-ico" aria-hidden="true">⌕ ▾</span></button><button id="sbCollapse" type="button" class="sb-collapse" onclick="toggleSidebar()" aria-controls="sidebar" aria-expanded="true" aria-label="Replier le panneau" title="Replier le panneau (S)"><span class="sb-arrow" aria-hidden="true">◀</span></button></div>
     </div>
 
     <div class="tabs" role="tablist">
@@ -7654,9 +7660,20 @@
       }).observe(rb, { attributes: true, attributeFilter: ["style"] });
     })();
 
+    function syncSidebarA11y(collapsed) {
+      const b = document.getElementById("sbCollapse");
+      if (b) {
+        b.setAttribute("aria-expanded", String(!collapsed));
+        b.setAttribute("aria-label", collapsed ? "Déplier le panneau" : "Replier le panneau");
+        b.title = (collapsed ? "Déplier le panneau" : "Replier le panneau") + " (S)";
+      }
+      const o = document.getElementById("sbOpen");
+      if (o) o.setAttribute("aria-expanded", String(!collapsed));
+    }
     function toggleSidebar(force) {
       const c = force !== undefined ? force : !document.body.classList.contains("sb-collapsed");
       document.body.classList.toggle("sb-collapsed", c);
+      syncSidebarA11y(c);
       try { localStorage.setItem("gps_pmr_sb_collapsed", c ? "1" : "0"); } catch {}
     }
     function toggleLayersPanel(force) {
