@@ -27,9 +27,12 @@
   <link rel="preconnect" href="https://overpass.private.coffee" crossorigin />
   <link rel="preconnect" href="https://valhalla1.openstreetmap.de" crossorigin />
   <link rel="preconnect" href="https://api.open-meteo.com" crossorigin />
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
+  <!-- MapLibre embarqué (vendor/maplibre/, copié par prepare-web.mjs) : la carte démarre sans réseau. CDN seulement en dernier recours. -->
+  <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
   <script async src="https://unpkg.com/three@0.149.0/build/three.min.js" onload="window.dispatchEvent(new Event('three-ready'))" onerror="(function(){var s=document.createElement('script');s.async=true;s.src='https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js';s.onload=function(){window.dispatchEvent(new Event('three-ready'))};document.head.appendChild(s)})()"></script>
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js&quot;><\/script>')"></script>
+  <script src="vendor/maplibre/maplibre-gl.js"></script>
+  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');</script>
+  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');</script>
   <style>
     :root {
       --bg: rgba(255, 255, 255, 0.92);
@@ -2207,6 +2210,9 @@
 
     // Fond de carte clair et épuré (CARTO Positron, version vectorielle : mêmes rues grises/blanches, sans clé API, hors ligne compatible)
     const MAP_CLEAR_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
+    // Style de repli 100 % local (aucune requête réseau) : fond neutre + quadrillage discret. Les couches de l'appli (tracés, lieux, obstacles) s'affichent par-dessus ;
+    // le fond de plan détaillé revient dès que le style en ligne (ou son cache) est disponible.
+    const MAP_LOCAL_STYLE = { version: 8, name: "gps-pmr-local", sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#eef1f4" } }] };
 
     let activeTransportTab = "wheelchair";
     let profile = "manual";
@@ -2356,6 +2362,22 @@
       antialias: !(window.matchMedia && matchMedia("(pointer: coarse)").matches),   // inutile (et coûteux) sur écran tactile dense
       maxTileCacheSize: 600, fadeDuration: 150,
       locale: { "NavigationControl.ZoomIn": "Zoom avant", "NavigationControl.ZoomOut": "Zoom arrière", "NavigationControl.ResetBearing": "Remettre le nord en haut" }
+    });
+    // Hors ligne au tout premier lancement (style jamais en cache) : style local de repli, puis retour au fond de plan dès que le réseau revient
+    let mapOnLocalStyle = false;
+    map.on("error", e => {
+      try {
+        const msg = String((e && e.error && e.error.message) || "");
+        // Échec de chargement du style lui-même : aucun style actif (getStyle() vide) et l'erreur ne vient d'aucune source de tuiles
+        if (mapOnLocalStyle || e.sourceId || map.getStyle() || !/fetch|network|load|style|HTTP|\b[45]\d\d\b/i.test(msg)) return;
+        mapOnLocalStyle = true; map.setStyle(MAP_LOCAL_STYLE);
+        reportSoftError("Fond de carte indisponible hors ligne : style local affiché.");
+      } catch {}
+    });
+    window.addEventListener("online", () => {
+      if (!mapOnLocalStyle || isNavigating || currentRoute) return;           // jamais en plein guidage : les couches seraient perdues
+      mapOnLocalStyle = false; map.setStyle(MAP_CLEAR_STYLE);
+      map.once("style.load", () => { try { Object.keys(_srcSig).forEach(k => delete _srcSig[k]); renderMapSourcesAndLayers(); } catch {} });
     });
     // La carte reste TOUJOURS claire : aucun filtre/inversion, même en mode Nuit ou Éco (seules les interfaces s'assombrissent)
     try { map.getCanvas().style.filter = "none"; } catch {}
