@@ -1183,6 +1183,34 @@
     label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), .pmr-check { min-height: 44px; align-items: center; }
     body.glove-mode button:not(.mic-btn):not(.clear-btn) { min-width: 56px; }
     body.glove-mode label:has(> input[type="checkbox"]), body.glove-mode .pmr-check { min-height: 56px; }
+
+    /* ===== v65 · pastille ville interactive ===== */
+    .city-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; min-width: 48px; max-width: 46vw; padding: 0 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+    .city-btn .city-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .city-btn .city-ico { opacity: .85; font-size: 11px; white-space: nowrap; }
+    .city-btn[aria-expanded="true"] { border-color: currentColor; }
+    .city-pop { position: fixed; z-index: 85; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 12px; border-radius: 22px; background: var(--card2); color: var(--text); border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 8px; }
+    .city-pop[hidden] { display: none; }
+    @media (min-width: 769px) { .city-pop { left: 14px; top: 72px; transform: none; } }
+    .city-row { display: flex; gap: 8px; align-items: center; }
+    .city-row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font-size: 16px; border-radius: 14px; border: 2px solid var(--border); background: var(--bg); color: var(--text); }
+    .city-row input:focus-visible { outline: 3px solid #0a84ff; outline-offset: 1px; }
+    .city-row button, .city-gps { min-height: 48px; min-width: 48px; padding: 0 14px; border-radius: 14px; font-weight: 700; cursor: pointer; }
+    .city-gps { width: 100%; text-align: left; }
+    .city-status { font-size: 12.5px; color: var(--sub); min-height: 18px; }
+    #cityList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: min(44dvh, 340px); overflow-y: auto; overscroll-behavior: contain; }
+    #cityList[hidden] { display: none; }
+    #cityList li { min-height: 48px; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+    #cityList li span { color: var(--sub); }
+    #cityList li small { margin-left: auto; font-size: 11px; opacity: .8; }
+    #cityList li:hover { background: rgba(10,132,255,.12); }
+    #cityList li[aria-selected="true"] { background: rgba(10,132,255,.22); outline: 2px solid #0a84ff; outline-offset: -2px; }
+    body.glove-mode #cityList li, body.glove-mode .city-row input, body.glove-mode .city-row button, body.glove-mode .city-gps { min-height: 60px; font-size: 18px; }
+    body.large-mode #cityList li { font-size: 17px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    #globalStats.is-loading { animation: cityPulse 1.1s ease-in-out infinite; }
+    @keyframes cityPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+    @media (prefers-reduced-motion: reduce) { #globalStats.is-loading { animation: none; opacity: .6; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   </style>
 </head>
@@ -1306,6 +1334,17 @@
     </ol>
     <button type="button" class="primary" onclick="this.closest('dialog').close();reportObstacleAtCenter()">⚠️ Signaler maintenant</button>
   </dialog>
+  <div id="cityPop" class="city-pop" role="dialog" aria-label="Changer de ville" hidden>
+    <div class="city-row">
+      <input id="citySearch" type="search" role="combobox" aria-expanded="false" aria-controls="cityList" aria-autocomplete="list" aria-label="Rechercher une commune de France" placeholder="Ex : Brest, Lyon, Nantes..." autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" />
+      <button id="cityClear" type="button" aria-label="Effacer la recherche" hidden>✕</button>
+      <button id="cityClose" type="button" aria-label="Fermer la recherche de ville">Fermer</button>
+    </div>
+    <button id="cityGps" type="button" class="city-gps">📍 Ma position actuelle</button>
+    <div id="cityStatus" class="city-status" role="status" aria-live="polite"></div>
+    <ul id="cityList" role="listbox" aria-label="Communes proposées" hidden></ul>
+    <div id="cityLive" class="sr-only" role="status" aria-live="polite"></div>
+  </div>
   <div id="navToast" class="nav-toast" role="status" aria-live="polite"></div>
   <div id="pkActions" class="pk-actions" style="display:none;">
     <button id="pkOccBtn" type="button" class="pk-occ" hidden onclick="pkOccupiedNext()">🚫 Place occupée → Suivante</button>
@@ -1599,7 +1638,7 @@
         <h1>GPS PMR</h1>
         <div id="globalStats" class="sub">France • Détection de la zone…</div>
       </div>
-      <div class="row" style="gap:6px;"><span id="zoneCityBadge" class="badge b-gov">🇫🇷 France</span><button class="sb-collapse" onclick="toggleSidebar()" aria-label="Replier le panneau" title="Replier le panneau (S)">◀</button></div>
+      <div class="row" style="gap:6px;"><button id="zoneCityBadge" type="button" class="badge b-gov city-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cityPop" aria-label="Changer de ville, ville actuelle : France" title="Changer de ville"><span class="city-lbl">🇫🇷 France</span><span class="city-ico" aria-hidden="true">⌕ ▾</span></button><button class="sb-collapse" onclick="toggleSidebar()" aria-label="Replier le panneau" title="Replier le panneau (S)">◀</button></div>
     </div>
 
     <div class="tabs" role="tablist">
@@ -2392,7 +2431,7 @@
         const [lon, lat] = feat.geometry.coordinates;
         const cityLabel = feat.properties?.city || feat.properties?.name || query;
         currentCommune = cityLabel;
-        document.getElementById("zoneCityBadge").textContent = `🇫🇷 ${cityLabel}`;
+        setCityBadge(cityLabel);
         map.jumpTo({ center: [lon, lat], zoom: 14 });
         await loadZoneData(lat, lon, true);
       } catch {
@@ -5464,6 +5503,7 @@
     }
     function setZoneCache(key, entry) {
       zoneMemoryCache.set(key, entry);
+      try { ZoneIDB.put(key, entry); } catch {}
       const write = () => {
         localStorage.setItem(ZONE_LS_PREFIX + key, JSON.stringify(entry));
         let idx = []; try { idx = JSON.parse(localStorage.getItem(ZONE_LS_INDEX) || "[]"); } catch {}
@@ -5510,7 +5550,9 @@
       const signal = zoneAbort.signal;
 
       // 1. Affichage immédiat depuis le cache s'il existe (même ancien : il sera rafraîchi en arrière-plan)
-      const cached = force ? null : getZoneCache(tileKey);
+      let cached = force ? null : getZoneCache(tileKey);
+      if (!cached && !force) { try { const z = await ZoneIDB.get(tileKey, 80); if (z && !signal.aborted) { zoneMemoryCache.set(tileKey, z); cached = z; } } catch {} }   // IndexedDB : ville déjà vue, affichage immédiat
+      if (signal.aborted) return;
       let fresh = false;
       if (cached) {
         osmPlaces = cached.osmPlaces;
@@ -5529,7 +5571,7 @@
         if (city) {
           communeMemo.set(tileKey, city);
           currentCommune = city;
-          document.getElementById("zoneCityBadge").textContent = `🇫🇷 ${city}`;
+          setCityBadge(city);
         }
         return city;
       });
@@ -5951,6 +5993,7 @@
     function updateGlobalStats() {
       const counts = { parking: 0, restaurant: 0, bar: 0, venue: 0 };
       allPlaces.forEach(p => { if (counts[p.cat] != null) counts[p.cat]++; });
+      { const g = document.getElementById("globalStats"); g.classList.remove("is-loading"); g.removeAttribute("aria-busy"); }
       document.getElementById("globalStats").textContent =
         `${counts.parking} parkings • ${counts.restaurant} restos • ${counts.bar} bars • ${counts.venue} salles • ${tramStops.length} gares/tram`;
     }
@@ -12138,6 +12181,195 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     document.addEventListener("visibilitychange", () => { if (document.hidden) { bumpDetach(); } else bumpGateSync(); });
     document.addEventListener("DOMContentLoaded", () => { gloveApply(); energyUI(); feat47Sync(); });
     if (document.readyState !== "loading") { gloveApply(); energyUI(); feat47Sync(); }
+
+    // =====================================================================================
+    // PASTILLE VILLE INTERACTIVE : recherche de commune (geo.api.gouv.fr) + changement de zone instantané
+    // =====================================================================================
+    function setCityBadge(name) {
+      const b = document.getElementById("zoneCityBadge"); if (!b) return;
+      const l = b.querySelector(".city-lbl"); if (l) l.textContent = "🇫🇷 " + name; else b.textContent = "🇫🇷 " + name;
+      b.setAttribute("aria-label", "Changer de ville, ville actuelle : " + name);
+    }
+    const ZoneIDB = (() => {                       // cache durable des zones (IndexedDB) : revoir une ville déjà consultée s'affiche sans réseau
+      let dbp = null; const MAX = 12;
+      const open = () => dbp || (dbp = new Promise((res, rej) => {
+        if (!window.indexedDB) return rej(new Error("no-idb"));
+        const rq = indexedDB.open("gpspmr_city", 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore("zones", { keyPath: "key" });
+        rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+      }).catch(e => { dbp = null; throw e; }));
+      const req = (db, mode, fn) => new Promise((res, rej) => { const tx = db.transaction("zones", mode), r = fn(tx.objectStore("zones")); tx.oncomplete = () => res(r && r.result); tx.onerror = tx.onabort = () => rej(tx.error); });
+      async function get(key, maxMs) {
+        const work = open().then(db => req(db, "readonly", s => s.get(key)));
+        const r = await Promise.race([work, new Promise(r => setTimeout(() => r(null), maxMs || 80))]);
+        return r && r.osmPlaces ? r : null;
+      }
+      async function put(key, entry) {
+        try {
+          const db = await open();
+          await req(db, "readwrite", s => s.put({ key, ts: entry.ts, osmPlaces: entry.osmPlaces, osmTramStops: entry.osmTramStops, osmBusStops: entry.osmBusStops }));
+          const all = await req(db, "readonly", s => s.getAll());
+          if (all.length > MAX) { const old = all.sort((a, b) => a.ts - b.ts).slice(0, all.length - MAX); await req(db, "readwrite", s => { old.forEach(o => s.delete(o.key)); }); }
+        } catch {}
+      }
+      return { get, put, warm: () => open().catch(() => {}) };
+    })();
+    window.addEventListener("load", () => setTimeout(() => ZoneIDB.warm(), 800));
+
+    const CityPicker = (() => {
+      const LS_RECENT = "gps_pmr_cities_v1", LS_LAST = "gps_pmr_city_last_v1";
+      // Repli hors-ligne : grandes villes (centre approximatif, suffisant pour recentrer la carte ; en ligne le centre officiel est utilisé)
+      const TOP = ("Paris|75|48.8566|2.3522;Marseille|13|43.2965|5.3698;Lyon|69|45.7640|4.8357;Toulouse|31|43.6047|1.4442;Nice|06|43.7102|7.2620;Nantes|44|47.2184|-1.5536;" +
+        "Montpellier|34|43.6108|3.8767;Strasbourg|67|48.5734|7.7521;Bordeaux|33|44.8378|-0.5792;Lille|59|50.6292|3.0573;Rennes|35|48.1173|-1.6778;Reims|51|49.2583|4.0317;" +
+        "Saint-Étienne|42|45.4397|4.3872;Le Havre|76|49.4944|0.1079;Toulon|83|43.1242|5.9280;Grenoble|38|45.1885|5.7245;Dijon|21|47.3220|5.0415;Angers|49|47.4784|-0.5632;" +
+        "Nîmes|30|43.8367|4.3601;Villeurbanne|69|45.7719|4.8902;Clermont-Ferrand|63|45.7772|3.0870;Le Mans|72|48.0061|0.1996;Aix-en-Provence|13|43.5297|5.4474;Brest|29|48.3904|-4.4861;" +
+        "Tours|37|47.3941|0.6848;Amiens|80|49.8941|2.2958;Limoges|87|45.8336|1.2611;Annecy|74|45.8992|6.1294;Perpignan|66|42.6887|2.8948;Boulogne-Billancourt|92|48.8397|2.2399;" +
+        "Metz|57|49.1193|6.1757;Besançon|25|47.2378|6.0241;Orléans|45|47.9029|1.9093;Saint-Denis|93|48.9362|2.3574;Rouen|76|49.4432|1.0993;Argenteuil|95|48.9472|2.2467;" +
+        "Montreuil|93|48.8638|2.4485;Mulhouse|68|47.7508|7.3359;Caen|14|49.1829|-0.3707;Nancy|54|48.6921|6.1844;Roubaix|59|50.6927|3.1778;Tourcoing|59|50.7236|3.1612;" +
+        "Nanterre|92|48.8924|2.2071;Vitry-sur-Seine|94|48.7875|2.3927;Avignon|84|43.9493|4.8055;Poitiers|86|46.5802|0.3404;Créteil|94|48.7904|2.4556;Dunkerque|59|51.0344|2.3768;" +
+        "Versailles|78|48.8014|2.1301;Pau|64|43.2951|-0.3708;Avrillé|49|47.5011|-0.5948").split(";").map(s => { const [name, dept, lat, lon] = s.split("|"); return { name, sub: "dép. " + dept, lat: +lat, lon: +lon, offline: true }; });
+      const mem = new Map();                       // requête normalisée → suggestions (cache mémoire de session)
+      let isOpen = false, items = [], active = -1, ctrl = null, tDeb = null, tPre = null, pre = null, preCount = 0, lastQ = null;
+      const $ = id => document.getElementById(id);
+      const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const LSget = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+      const LSset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+      const recents = () => (LSget(LS_RECENT) || []).filter(c => c && c.name && isFinite(c.lat) && isFinite(c.lon)).slice(0, 8);
+      function saveRecent(c) {
+        const r = recents().filter(x => !(x.name === c.name && Math.abs(x.lat - c.lat) < 0.02));
+        r.unshift({ name: c.name, sub: c.sub || "", lat: c.lat, lon: c.lon }); LSset(LS_RECENT, r.slice(0, 8)); LSset(LS_LAST, { name: c.name, lat: c.lat, lon: c.lon, ts: Date.now() });
+      }
+      function localMatches(q) {
+        const n = norm(q); const pool = [...recents().map(c => ({ ...c, recent: true })), ...TOP];
+        const seen = new Set(), out = [];
+        const add = c => { const k = norm(c.name); if (!seen.has(k)) { seen.add(k); out.push(c); } };
+        pool.filter(c => norm(c.name).startsWith(n)).forEach(add); pool.filter(c => norm(c.name).includes(n)).forEach(add);
+        return out.slice(0, 7);
+      }
+      function status(t) { const s = $("cityStatus"); if (s) s.textContent = t; }
+      function render(list, msg) {
+        items = list; active = -1;
+        const ul = $("cityList"), inp = $("citySearch"); ul.textContent = "";
+        const frag = document.createDocumentFragment();
+        list.forEach((c, i) => {
+          const li = document.createElement("li"); li.id = "cityOpt" + i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", "false"); li.dataset.i = i;
+          const b = document.createElement("b"); b.textContent = c.name; const s = document.createElement("span"); s.textContent = c.sub ? " — " + c.sub : "";
+          if (c.recent) { const r = document.createElement("small"); r.textContent = "récent"; li.append(b, s, r); } else li.append(b, s);
+          frag.appendChild(li);
+        });
+        ul.appendChild(frag); ul.hidden = !list.length; inp.setAttribute("aria-expanded", String(!!list.length)); inp.removeAttribute("aria-activedescendant");
+        $("cityClear").hidden = !inp.value;
+        status(msg || (list.length ? list.length + (list.length > 1 ? " villes proposées" : " ville proposée") + ". Flèches haut et bas pour choisir, Entrée pour valider." : "Aucune commune trouvée."));
+      }
+      function setActive(i) {
+        if (!items.length) return; active = (i + items.length) % items.length;
+        [...$("cityList").children].forEach((li, k) => li.setAttribute("aria-selected", String(k === active)));
+        const li = $("cityOpt" + active); $("citySearch").setAttribute("aria-activedescendant", "cityOpt" + active);
+        if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+        prefetchSoon(items[active]);
+      }
+      // ---- Recherche : réponse locale immédiate, puis API officielle (200 ms de debounce, requête précédente annulée)
+      function onInput() {
+        const q = $("citySearch").value.trim(); $("cityClear").hidden = !q; clearTimeout(tDeb);
+        if (ctrl) ctrl.abort();
+        if (!q) { showDefault(); return; }
+        render(localMatches(q), "Recherche en cours…");
+        if (!navigator.onLine) { status("Hors ligne : grandes villes et villes récentes uniquement."); return; }
+        const key = norm(q); if (mem.has(key)) { render(mem.get(key)); return; }
+        if (q.length < 2 && !/^\d{2,5}$/.test(q)) return;
+        tDeb = setTimeout(() => remote(q, key), 200);
+      }
+      async function remote(q, key) {
+        ctrl = new AbortController(); const my = ctrl;
+        const url = "https://geo.api.gouv.fr/communes?" + (/^\d{5}$/.test(q) ? "codePostal=" + q : "nom=" + encodeURIComponent(q)) + "&fields=nom,code,codesPostaux,centre,population&boost=population&limit=7";
+        try {
+          const res = await fetchAbortable(url, { signal: my.signal, headers: { Accept: "application/json" } }, 5000);
+          if (!res.ok) throw new Error("http" + res.status);
+          const arr = await res.json(); if (my.signal.aborted) return;
+          const out = (Array.isArray(arr) ? arr : []).filter(c => c.centre && c.centre.coordinates).map(c => {
+            const cp = (c.codesPostaux || [])[0] || "", more = (c.codesPostaux || []).length > 1 ? " +" + ((c.codesPostaux || []).length - 1) : "";
+            return { name: c.nom, sub: cp + more, lat: c.centre.coordinates[1], lon: c.centre.coordinates[0], code: c.code };
+          });
+          if (mem.size > 60) mem.delete(mem.keys().next().value); mem.set(key, out);
+          if ($("citySearch").value.trim() === q) render(out.length ? out : localMatches(q), out.length ? null : "Aucune commune trouvée.");
+        } catch (e) { if (!my.signal.aborted) { render(localMatches(q), "Service de recherche indisponible : villes principales et récentes uniquement."); } }
+      }
+      function showDefault() { const r = recents(); render(r.length ? r.map(c => ({ ...c, recent: true })) : TOP.slice(0, 7), r.length ? "Villes récentes." : "Grandes villes."); }
+      // ---- Pré-chargement prédictif : ville survolée / surlignée au clavier (250 ms de pause), requêtes annulées dès qu'on change
+      function prefetchSoon(c) {
+        clearTimeout(tPre); if (pre) { pre.abort(); pre = null; }
+        if (!c || !navigator.onLine || preCount >= 4 || isNavigating || (navigator.connection && navigator.connection.saveData)) return;
+        tPre = setTimeout(async () => {
+          const key = `${c.lat.toFixed(2)}_${c.lon.toFixed(2)}`;
+          const hit = getZoneCache(key); if (hit && Date.now() - hit.ts < 20 * 60 * 1000) return;
+          preCount++; pre = new AbortController(); const my = pre;
+          try { const parsed = await fetchOverpassZoneSplit(c.lat, c.lon, my.signal, () => {}); if (parsed && parsed.complete && !my.signal.aborted) setZoneCache(key, { ts: Date.now(), osmPlaces: parsed.places, osmTramStops: parsed.tramStops, osmBusStops: parsed.busStops }); } catch {}
+        }, 250);
+      }
+      // ---- Sélection : caméra d'abord, données ensuite (la carte ne attend pas le réseau)
+      function select(c) {
+        if (!c) return;
+        clearTimeout(tPre); if (pre) { pre.abort(); pre = null; }
+        const key = `${c.lat.toFixed(2)}_${c.lon.toFixed(2)}`;
+        currentCommune = c.name; communeMemo.set(key, c.name); setCityBadge(c.name); saveRecent(c);
+        const gs = $("globalStats"); gs.classList.add("is-loading"); gs.setAttribute("aria-busy", "true"); gs.textContent = "⏳ Chargement des lieux accessibles de " + c.name + "…";
+        setTimeout(() => { gs.classList.remove("is-loading"); gs.removeAttribute("aria-busy"); }, 25000);
+        const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const view = { center: [c.lon, c.lat], zoom: 14, pitch: 0, bearing: 0 };
+        if (calm) map.jumpTo(view); else map.flyTo({ ...view, duration: 600, essential: true });
+        loadZoneData(c.lat, c.lon, false);
+        const msg = "Ville sélectionnée : " + c.name; status(msg);
+        const live = $("cityLive"); if (live) live.textContent = msg;
+        if (!isMuted && typeof speakFR === "function") { try { speakFR(msg, true); } catch {} }
+        close(true);
+      }
+      function gps() {
+        if (!userPos) { status("📍 Position GPS indisponible : autorisez la localisation de l'appareil."); return; }
+        const gs = $("globalStats"); gs.classList.add("is-loading"); gs.setAttribute("aria-busy", "true");
+        map.flyTo({ center: [userPos.lon, userPos.lat], zoom: 15, duration: 600, essential: true }); loadZoneData(userPos.lat, userPos.lon, false);
+        const live = $("cityLive"); if (live) live.textContent = "Retour à votre position actuelle"; close(true);
+      }
+      // ---- Ouverture / fermeture
+      function openPop() {
+        if (isOpen) return; isOpen = true; preCount = 0;
+        const pop = $("cityPop"), btn = $("zoneCityBadge"); pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+        $("citySearch").value = ""; showDefault();
+        setTimeout(() => $("citySearch").focus(), 0);
+        document.addEventListener("pointerdown", outside, true);
+      }
+      function close(restoreFocus) {
+        if (!isOpen) return; isOpen = false;
+        clearTimeout(tDeb); clearTimeout(tPre); if (ctrl) ctrl.abort(); if (pre) { pre.abort(); pre = null; }
+        $("cityPop").hidden = true; const btn = $("zoneCityBadge"); btn.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", outside, true);
+        if (restoreFocus) btn.focus();
+      }
+      function outside(e) { const pop = $("cityPop"), btn = $("zoneCityBadge"); if (!pop.contains(e.target) && !btn.contains(e.target)) close(false); }
+      function init() {
+        const btn = $("zoneCityBadge"), pop = $("cityPop"), inp = $("citySearch"); if (!btn || !pop || !inp) return;
+        btn.addEventListener("click", () => (isOpen ? close(true) : openPop()));
+        inp.addEventListener("input", onInput);
+        inp.addEventListener("keydown", e => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active < 0 ? items.length - 1 : active - 1); }
+          else if (e.key === "Home" && active >= 0) { e.preventDefault(); setActive(0); }
+          else if (e.key === "End" && active >= 0) { e.preventDefault(); setActive(items.length - 1); }
+          else if (e.key === "Enter") { e.preventDefault(); select(items[active >= 0 ? active : 0]); }
+        });
+        pop.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); } });
+        pop.addEventListener("focusout", e => { if (isOpen && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== btn) close(false); });
+        const ul = $("cityList");
+        ul.addEventListener("pointerdown", e => e.preventDefault());                       // garde le focus dans le champ
+        ul.addEventListener("click", e => { const li = e.target.closest("li[role=option]"); if (li) select(items[+li.dataset.i]); });
+        ul.addEventListener("pointerover", e => { const li = e.target.closest("li[role=option]"); if (li && +li.dataset.i !== active) { const i = +li.dataset.i; active = i; [...ul.children].forEach((x, k) => x.setAttribute("aria-selected", String(k === i))); inp.setAttribute("aria-activedescendant", li.id); prefetchSoon(items[i]); } });
+        ul.addEventListener("focusin", e => { const li = e.target.closest("li[role=option]"); if (li) prefetchSoon(items[+li.dataset.i]); });
+        $("cityClear").addEventListener("click", () => { inp.value = ""; inp.focus(); onInput(); });
+        $("cityClose").addEventListener("click", () => close(true));
+        $("cityGps").addEventListener("click", gps);
+      }
+      document.addEventListener("DOMContentLoaded", init); if (document.readyState !== "loading") init();
+      return { open: openPop, close, select, _items: () => items };
+    })();
 
     // ---------- Détour avant un passage infranchissable ----------
     function detourBarShow(msg) { const b = gid("detourBar"); gid("detourTxt").textContent = msg; b.hidden = false; }
