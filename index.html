@@ -2196,6 +2196,7 @@
   <script src="map-engine.js"></script>
   <script src="street-voice.js"></script>
   <script src="nav-plus.js"></script>
+  <script src="route-clean.js"></script>
   <script src="habit-engine.js"></script>
   <script>
     const DEFAULT_CENTER = [-0.5632, 47.4784];
@@ -3167,6 +3168,50 @@
       return false;
     }
 
+    // ===== ROUTE-CLEAN : vrais noms de rues + fusion des micro-manœuvres de trottoir (route-clean.js) =====
+    const RCX = () => (typeof RouteClean !== "undefined" ? RouteClean : null);
+    // Niveau 1 : entités MapLibre déjà chargées (voies nommées, < 25 m du point) — synchrone, fonctionne hors ligne
+    function rcLocal(lat, lon) {
+      const rc = RCX(); if (!rc || typeof map === "undefined" || !map.queryRenderedFeatures || !map.project) return "";
+      let fs = [];
+      try {
+        const c = map.project([lon, lat]), mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * Math.pow(2, map.getZoom())), r = Math.min(70, Math.max(4, 25 / mpp));
+        fs = map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]]);
+      } catch { return ""; }
+      const feats = [];
+      for (const f of fs) {
+        if (f.sourceLayer !== "transportation_name" && f.sourceLayer !== "transportation") continue;
+        const pr = f.properties || {}, name = pr["name:latin"] || pr.name; if (!name || !f.geometry) continue;
+        const g = f.geometry, lines = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+        lines.forEach(line => feats.push({ name, cls: pr.class === "minor" ? "residential" : pr.class, line }));
+      }
+      const n = rc.nearestNamed(feats, lat, lon); return n ? n.name : "";
+    }
+    function rcInit() { const rc = RCX(); if (rc) rc.configure({ SV: typeof StreetVoice !== "undefined" ? StreetVoice : null, local: rcLocal, overpass: npOverpass }); }
+    // Fusion synchrone des raccords de trottoir dès le calcul (avant même l'affichage de la liste)
+    function rcMerge(steps) { const rc = RCX(); if (!rc) return steps; try { return rc.mergeMicro(steps).steps; } catch { return steps; } }
+    function rcRefreshList(route) {
+      if (route !== currentRoute) return;
+      const el = document.getElementById("routeSteps");
+      if (el && route.steps) el.innerHTML = route.steps.map(s => `<div class="step-item">${escapeHTML(s.instruction)} (${s.distance} m)</div>`).join("");
+      try { if (isNavigating) updateHud(); } catch {}
+    }
+    // Pré-résolution des noms de toutes les étapes (niveau 1 local, puis Overpass + API Adresse en parallèle), puis nouvelle fusion
+    async function rcRun(route) {
+      const rc = RCX(); if (!rc || !route || !route.steps || route.rcDone || route.rcBusy) return;
+      route.rcBusy = true; rcInit();
+      try {
+        await rc.resolveNames(route); rc.tidyInstructions(route.steps);
+        const live = isNavigating && nav && route === currentRoute;      // en guidage : les index d'étapes ne bougent plus (noms seulement)
+        if (!live) {
+          const old = route.steps, m = rc.mergeMicro(old);
+          if (m.merged) { route.steps = m.steps; try { const v0 = variants && variants.list && variants.list[0]; if (v0 && v0.steps === old) v0.steps = route.steps; } catch {} }
+        }
+        route.rcDone = true;
+      } catch (e) { console.warn("[route-clean]", e && e.message); }
+      finally { route.rcBusy = false; try { rcRefreshList(route); } catch {} }
+    }
+
     // ===== NAV-PLUS : repères, côté d'arrivée, jauge de pente, obstacle en 1 clic, fiche d'accessibilité (nav-plus.js) =====
     const NPX = () => (typeof NavPlus !== "undefined" ? NavPlus : null);
     async function npOverpass(q) {
@@ -3579,8 +3624,10 @@
         document.getElementById("hudIcon").textContent = maneuverIcon(step);
         document.getElementById("hudDist").textContent = dist >= 1000 ? (dist / 1000).toFixed(1) + " km" : dist + " m";
         document.getElementById("hudInstr").textContent = step ? step.instruction : "Continuez";
-        const after = steps[next + 1];
-        const gap = after ? nav.stepStarts[next + 1] - nav.stepStarts[next] : 999;
+        let aIdx = next + 1;
+        try { const ns = RCX() && RCX().nextSignificant(steps, next + 1); if (ns) aIdx = ns.index; } catch {}      // jamais un raccordement de trottoir
+        const after = steps[aIdx];
+        const gap = after ? nav.stepStarts[aIdx] - nav.stepStarts[next] : 999;
         document.getElementById("hudNext").textContent = (after && gap < 80) ? "Puis : " + after.instruction : "";
         const alertText = upcomingAlertText();
         if (alertText) document.getElementById("hudNext").textContent = alertText;
@@ -7177,18 +7224,20 @@
         const leg = data.trip.legs[0];
         const coords = decodePolyline6(leg.shape);
         const geojson = { type: "Feature", geometry: { type: "LineString", coordinates: coords } };
-        const steps = leg.maneuvers.map(m => ({
+        const steps = rcMerge(leg.maneuvers.map(m => ({
           instruction: m.instruction,
           distance: Math.round(m.length * 1000),
+          time: m.time || 0,
           type: m.type,
           verbalPost: m.verbal_post_transition_instruction || "",
           street: (m.street_names && m.street_names[0]) || "",
           streets: (m.street_names || []).slice(0, 3), beginStreet: (m.begin_street_names && m.begin_street_names[0]) || "", exit: m.roundabout_exit_count || 0,
           beginIdx: m.begin_shape_index ?? 0,
           endIdx: m.end_shape_index ?? (coords.length - 1)
-        }));
+        })));
 
         currentRoute = { geojson, coords, steps, destLat: lat, destLon: lon, destName: name, options, timeSec: data.trip.summary.time, alerts: [], mode: activeTransportTab };
+        try { rcRun(currentRoute); } catch {}
         if (map.getSource("route")) map.getSource("route").setData(geojson);
         else renderMapSourcesAndLayers();
 
@@ -7423,6 +7472,7 @@
       startAutoNight();
       startBackgroundKeepAlive();
 
+      try { if (!currentRoute.rcDone) rcRun(currentRoute); } catch {}       // itinéraire choisi parmi les variantes : noms résolus si ce n'est pas déjà fait
       beginGuidanceState();
       if (!simulated) { try { habitStart(); } catch {} }
       gpsHealthStart();
@@ -8099,13 +8149,13 @@
     function parseTrip(data) {
       const leg = data.trip.legs[0];
       const coords = decodePolyline6(leg.shape);
-      const steps = leg.maneuvers.map(m => ({
-        instruction: m.instruction, distance: Math.round(m.length * 1000), type: m.type,
+      const steps = rcMerge(leg.maneuvers.map(m => ({
+        instruction: m.instruction, distance: Math.round(m.length * 1000), time: m.time || 0, type: m.type,
         verbalPost: m.verbal_post_transition_instruction || "",
         street: (m.street_names && m.street_names[0]) || "",
           streets: (m.street_names || []).slice(0, 3), beginStreet: (m.begin_street_names && m.begin_street_names[0]) || "", exit: m.roundabout_exit_count || 0,
         beginIdx: m.begin_shape_index ?? 0, endIdx: m.end_shape_index ?? (coords.length - 1)
-      }));
+      })));
       return { coords, steps, timeSec: data.trip.summary.time, lengthM: Math.round(data.trip.summary.length * 1000) };
     }
     function sameRoute(a, b) {
@@ -11848,7 +11898,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     async function pmrEraseLocalData() {
       if (!confirm("Effacer toutes les données enregistrées sur cet appareil (favoris, réglages, packs hors ligne, signalements locaux) ?")) return;
       try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(gps_pmr|angers_|pmr_|acceslibre_|sb_)/.test(k)) ks.push(k); } ks.forEach(k => localStorage.removeItem(k)); } catch {}
-      try { NavPlus.reset(); } catch {}
+      try { NavPlus.reset(); RouteClean.cacheClear(); } catch {}
       try { HabitEngine.reload(); HabitEngine.hide(); if (typeof StreetVoice !== "undefined") StreetVoice.cacheClear(); } catch {}
       try { if (window.caches) for (const k of await caches.keys()) if (/^gps-pmr-(data|pmrpack)/.test(k)) await caches.delete(k); } catch {}
       try { if (window.indexedDB) indexedDB.deleteDatabase("gpspmr_offline"); } catch {}

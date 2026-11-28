@@ -7,7 +7,7 @@ import { mkdirSync, copyFileSync, existsSync, cpSync, readFileSync, writeFileSyn
 import { join } from "node:path";
 
 const MAPLIBRE_VERSION = "4.7.1";
-const REQUIRED = ["index.html", "sw.js", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js"];   // modules multimodal PMR chargés par index.html
+const REQUIRED = ["index.html", "sw.js", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js"];   // modules multimodal PMR chargés par index.html
 const OPTIONAL = ["accueil.html"];
 const VENDOR = ["maplibre-gl.js", "maplibre-gl.css"];
 const fail = msg => { console.error("✖ " + msg); process.exit(1); };
