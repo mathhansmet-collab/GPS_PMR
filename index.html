@@ -2124,14 +2124,6 @@
 
     <!-- ONGLET 2 : PRATIQUES PMR -->
     <div id="tabDirectory" class="scroll-area" style="display:none;">
-      <div class="card" style="padding:9px 10px;">
-        <div class="sub" style="font-weight:700; margin-bottom:5px;">🌍 EXPLORER UNE VILLE EN FRANCE</div>
-        <div class="row">
-          <input id="cityJumpInput" placeholder="Ex: Paris, Lyon, Nantes, Bordeaux…" aria-label="Nom d'une ville en France à explorer" style="background:var(--card2); padding:8px 10px;" onkeydown="if(event.key==='Enter') jumpToFrenchCity()" />
-          <button class="primary" style="white-space:nowrap; padding:8px 12px;" onclick="jumpToFrenchCity()">Explorer</button>
-        </div>
-      </div>
-
       <input id="dirSearch" placeholder="🔍 Filtrer dans cette ville (lieu, rue, bar, salle, tram…)" aria-label="Filtrer les lieux pratiques PMR" oninput="debouncedDirectorySearch()" />
 
       <!-- CARTE LIQUID GLASS : BÂTIMENTS -->
@@ -2599,29 +2591,6 @@
         bar.innerHTML = `<span class="badge b-lim">💨 Vent fort ${wind} km/h (${temp}°C)</span>`;
       } else {
         bar.innerHTML = `<span class="badge b-yes">☀️ ${temp}°C • Temps sec</span>`;
-      }
-    }
-
-    async function jumpToFrenchCity() {
-      const query = (document.getElementById("cityJumpInput").value || "").trim();
-      if (!query) return;
-      setStatus(`⏳ Recherche de « ${query} » en France…`, "info");
-      try {
-        const res = await fetchWithTimeout(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(query)}&limit=1`, {}, 6000);
-        const json = await res.json();
-        const feat = json.features?.[0];
-        if (!feat) {
-          setStatus(`❌ Ville ou lieu « ${query} » introuvable en France.`, "error");
-          return;
-        }
-        const [lon, lat] = feat.geometry.coordinates;
-        const cityLabel = feat.properties?.city || feat.properties?.name || query;
-        currentCommune = cityLabel;
-        setCityBadge(cityLabel);
-        map.jumpTo({ center: [lon, lat], zoom: 14 });
-        await loadZoneData(lat, lon, true);
-      } catch {
-        setStatus("❌ Erreur lors de la recherche de la ville.", "error");
       }
     }
 
