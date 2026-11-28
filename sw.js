@@ -1,4 +1,4 @@
-// sw.js — GPS PMR (PWA) · v14 (cache applicatif gps-pmr-app-v14)
+// sw.js — GPS PMR (PWA) · v15 (cache applicatif gps-pmr-app-v15)
 // À placer À CÔTÉ de index.html (ex. https://<compte>.github.io/GPS_PMR/sw.js). Servi en HTTPS, portée = son dossier.
 //
 // Stratégies :
@@ -11,7 +11,7 @@
 // Les requêtes POST (Overpass, Valhalla, Supabase écriture) ne passent jamais par le cache ; l'application mémorise
 // elle-même lieux et dernier itinéraire (IndexedDB / localStorage).
 
-const APP_CACHE  = "gps-pmr-app-v14";
+const APP_CACHE  = "gps-pmr-app-v15";
 const TILE_CACHE = "gps-pmr-tiles-v1";
 const DATA_CACHE = "gps-pmr-data-v1";
 const MAX_TILES = 3000;   // = plafond du téléchargement de zone (sinon les premières tuiles d'un pack seraient effacées)
@@ -25,7 +25,7 @@ const LIBS = [
   "https://unpkg.com/three@0.149.0/build/three.min.js", "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js",
   "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js", "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
 ];
-const SHELL = ["./", "index.html", "accueil.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
+const SHELL = ["./", "index.html", "accueil.html", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 
 const TILE_HOSTS = ["tiles.openfreemap.org", "tile.openstreetmap.org", "a.tile.openstreetmap.org", "b.tile.openstreetmap.org", "c.tile.openstreetmap.org",
   "basemaps.cartocdn.com", "tiles.basemaps.cartocdn.com", "a.basemaps.cartocdn.com", "b.basemaps.cartocdn.com", "c.basemaps.cartocdn.com", "d.basemaps.cartocdn.com"];
@@ -34,7 +34,7 @@ const DATA_HOSTS = ["acceslibre.beta.gouv.fr", "geo.api.gouv.fr", "data.angers.f
 // TEMPS RÉEL STRICT (Network-Only) : jamais de position bus/tram périmée, jamais de calcul d'itinéraire ou de météo en cache
 const isRealtime = u =>
   (u.hostname === "data.angers.fr" && /position|temps-?reel|-tr\/|parking|disponib/i.test(u.pathname)) ||
-  u.hostname === "valhalla1.openstreetmap.de" || u.hostname === "api.open-meteo.com" || u.hostname.endsWith(".supabase.co") ||
+  u.hostname === "valhalla1.openstreetmap.de" || u.hostname === "api.transitous.org" || u.hostname === "api.open-meteo.com" || u.hostname.endsWith(".supabase.co") ||
   /gtfs-?rt|vehicle-?positions|service-?alerts|trip-?updates|realtime|\.pb$/i.test(u.pathname);
 const isIgnTile  = u => u.hostname === "data.geopf.fr" && /\/(wmts|tms)/i.test(u.pathname);
 const isStyle    = u => u.pathname.startsWith("/styles/") || /\/style\.json$/.test(u.pathname);   // description de la carte : toujours rafraîchie
