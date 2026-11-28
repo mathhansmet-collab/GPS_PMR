@@ -1319,6 +1319,49 @@
     body.glove-mode .habit-go { min-height: 68px; } body.glove-mode .habit-cta { padding: 12px 14px; }
     body.large-mode .habit-t, body.txt-xl .habit-t { font-size: 17px; } body.hc .habit-banner { border-width: 4px; }
     @media (max-width: 400px) { .habit-go { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "cta"; } .habit-cta { justify-self: stretch; text-align: center; } }
+    /* ===== nav-plus : jauge de dénivelé, bouton obstacle, fiche d'accessibilité ===== */
+    .sg { border: 2px solid var(--border); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; background: var(--card2); color: var(--text); font-size: 14px; }
+    .sg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .sg-tag { font-weight: 800; padding: 4px 10px; border-radius: 999px; color: #fff; background: var(--sg, #5f6368); font-size: 13.5px; }
+    .sg-bar { position: relative; display: flex; height: 16px; border-radius: 8px; overflow: visible; }
+    .sg-bar i { display: block; height: 100%; }
+    .sg-bar .g { flex: 40; background: #137333; border-radius: 8px 0 0 8px; } .sg-bar .o { flex: 20; background: #b45309; } .sg-bar .r { flex: 40; background: #c5221f; border-radius: 0 8px 8px 0; }
+    .sg-bar u { position: absolute; top: -4px; width: 6px; height: 24px; margin-left: -3px; background: #fff; border: 2px solid #000; border-radius: 3px; text-decoration: none; }
+    .sg-scale { display: flex; justify-content: space-between; font-size: 11.5px; margin-top: 4px; color: var(--sub); }
+    .sg-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .sg-adv { margin-top: 6px; font-weight: 700; }
+    .sg-spark { width: 100%; height: 26px; margin-top: 6px; color: var(--sub); }
+    body.large-mode .sg, body.txt-xl .sg { font-size: 16.5px; }
+    .nav-obs { display: none; position: absolute; z-index: 31; left: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); min-height: 64px; min-width: 168px; max-width: 46vw; padding: 10px 16px; border-radius: 18px; border: 3px solid #000; background: #ffd60a; color: #000; font-size: 17px; font-weight: 800; line-height: 1.15; box-shadow: 0 8px 24px rgba(0,0,0,.45); cursor: pointer; text-align: left; }
+    .nav-obs:focus-visible { outline: 4px solid #007aff; outline-offset: 3px; }
+    body.nav-mode .nav-obs { display: block; }
+    body.one-left .nav-obs { left: auto; right: 12px; }
+    body.large-mode .nav-obs, body.glove-mode .nav-obs, body.big-btn .nav-obs { min-height: 84px; font-size: 20px; min-width: 200px; }
+    body.hc .nav-obs { background: #ffeb00; border-color: #000; } body.hc.dark .nav-obs { border-color: #fff; }
+    .obs-dlg { max-width: min(520px, calc(100vw - 24px)); }
+    .obs-opts { display: grid; gap: 10px; margin: 10px 0; }
+    .obs-opts button { min-height: 72px; font-size: 18px; font-weight: 800; text-align: left; padding: 12px 16px; border-radius: 16px; border: 3px solid var(--border); background: var(--card2); color: var(--text); cursor: pointer; }
+    .obs-opts button:focus-visible, .obs-ttl label:focus-within { outline: 4px solid #007aff; outline-offset: 2px; }
+    .obs-ttl { border: 2px solid var(--border); border-radius: 14px; margin: 0 0 10px; padding: 8px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .obs-ttl legend { font-weight: 700; padding: 0 6px; }
+    .obs-ttl label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px; font-weight: 700; border-radius: 10px; }
+    .obs-ttl input { width: 22px; height: 22px; }
+    body.glove-mode .obs-opts button, body.large-mode .obs-opts button { min-height: 88px; font-size: 21px; }
+    .a11yc { border: 3px solid var(--border); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; background: var(--card2); color: var(--text); font-size: 14px; }
+    .a11yc-badge { display: inline-block; font-weight: 800; padding: 5px 12px; border-radius: 999px; color: #fff; font-size: 14.5px; }
+    .a11yc-yes { border-color: #137333; } .a11yc-yes .a11yc-badge { background: #137333; }
+    .a11yc-limited { border-color: #b45309; } .a11yc-limited .a11yc-badge { background: #b45309; }
+    .a11yc-no { border-color: #c5221f; } .a11yc-no .a11yc-badge { background: #c5221f; }
+    .a11yc-unknown { border-color: #5f6368; } .a11yc-unknown .a11yc-badge { background: #5f6368; }
+    .a11yc-name { font-weight: 700; margin-bottom: 6px; } .a11yc ul { margin: 6px 0 0; padding-left: 20px; }
+    .a11yc-note { margin-top: 8px; } .a11yc-note label { font-weight: 700; display: block; margin-bottom: 4px; }
+    .a11yc-note textarea { width: 100%; min-height: 64px; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 10px; border: 2px solid var(--border); background: var(--bg); color: var(--text); resize: vertical; }
+    .a11yc-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .a11yc-row button { min-height: 44px; }
+    .a11yc-row .go { background: #137333; color: #fff; border-color: #137333; }
+    .a11yc-saved { margin-top: 6px; font-weight: 700; }
+    body.large-mode .a11yc, body.txt-xl .a11yc { font-size: 16.5px; }
+    @media (prefers-reduced-motion: no-preference) { .sg-bar u { transition: left .3s ease; } }
   </style>
 </head>
 <body>
@@ -1497,6 +1540,7 @@
     <button id="hudSos" onclick="openSos()" aria-label="Besoin d'aide">SOS</button>
     <button id="hudEnd" class="end" onclick="stopGuidance()" aria-label="Terminer le guidage">Fin</button>
   </div>
+  <button id="navObsBtn" class="nav-obs" type="button" onclick="npObsOpen()" aria-haspopup="dialog" aria-label="Signaler un obstacle ou un trottoir bloqué sur mon chemin">🚧 Obstacle / Trottoir bloqué</button>
   <div id="navEta" class="nav-eta" aria-live="off"></div>
   <div id="offlineBadge" class="offline-badge" role="status">📴 Hors ligne — le guidage continue sur le tracé enregistré</div>
 
@@ -1665,6 +1709,13 @@
     <select id="reportDays"><option value="1">1 jour</option><option value="3">3 jours</option><option value="14" selected>14 jours</option><option value="60">60 jours</option></select>
     <div class="row" style="gap:6px;margin-top:10px;"><button id="reportOk" class="go">Signaler</button><button id="reportCancel">Annuler</button></div>
   </dialog>
+  <dialog id="obsDlg" class="big-dlg obs-dlg" aria-labelledby="obsTitle">
+    <h2 id="obsTitle">🚧 Que se passe-t-il ?</h2>
+    <p class="sub">Je note l'obstacle <b>sur cet appareil uniquement</b> (rien n'est envoyé) et je recalcule tout de suite un détour.</p>
+    <div id="obsOpts" class="obs-opts"></div>
+    <fieldset class="obs-ttl" id="obsTtl"><legend>Valable</legend></fieldset>
+    <button type="button" id="obsCancel" style="min-height:56px;width:100%;">Annuler</button>
+  </dialog>
   <dialog id="habitDlg" class="big-dlg" aria-labelledby="habitDlgTitle">
     <h2 id="habitDlgTitle">🧠 Trajets appris</h2>
     <p class="sub">Ces trajets restent <b>sur cet appareil</b> : aucun compte, aucun envoi. Ils s'ajoutent quand vous lancez un guidage et sont proposés quand vous repartez du même endroit.</p>
@@ -1685,8 +1736,9 @@
       <p><b>Stockage local</b> : favoris, réglages, packs hors ligne. Effaçables ci-dessous.</p>
       <p><b>Sources et licences</b> : © contributeurs OpenStreetMap (ODbL) — données d'itinéraires, trottoirs, lieux ; fond de carte © CARTO ; calcul Valhalla ; Accèslibre (Licence Ouverte) ; data.gouv.fr / transport.data.gouv.fr (Licence Ouverte) ; altimétrie IGN ; météo Open-Meteo (CC BY 4.0) ; mairie d'Angers / Irigo (données ouvertes).</p>
     <p><b>Trajets habituels et noms de rues</b> : l'appli retient sur cet appareil (jamais envoyés) vos départs et destinations fréquents pour vous les proposer ; consultez, supprimez ou réinitialisez-les via « Trajets appris ». Pour annoncer le nom d'une rue absent des données de l'itinéraire, l'appli peut interroger l'API Adresse (data.gouv.fr) avec les coordonnées du carrefour concerné ; le résultat est gardé en cache local et cette option se coupe dans « Trajets appris ».</p>
+      <p><b>Repères, dénivelé, obstacles et notes de lieux</b> : les notes personnelles sur un lieu, vos obstacles signalés au bouton « Obstacle » et les repères de carrefour (feux, passages piétons…) restent <b>sur cet appareil</b>. Pour enrichir les annonces et la fiche d'accessibilité, l'appli interroge Overpass (OpenStreetMap) avec les coordonnées des carrefours du trajet et du lieu d'arrivée ; les résultats sont gardés en cache local. Le dénivelé utilise l'altimétrie IGN, Valhalla ou Open-Meteo. Export et effacement ci-dessous.</p>
     </div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;"><button onclick="gid('aboutDlg').close();HabitEngine.openManager()">🧠 Trajets appris</button><button onclick="pmrEraseLocalData()">🗑️ Effacer mes données locales</button><button onclick="gid('aboutDlg').close()">Fermer</button></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;"><button onclick="gid('aboutDlg').close();HabitEngine.openManager()">🧠 Trajets appris</button><button onclick="npExport()">📤 Exporter mes données (fichier)</button><button onclick="npEraseNav()">🧹 Effacer notes, repères et obstacles</button><button onclick="pmrEraseLocalData()">🗑️ Effacer mes données locales</button><button onclick="gid('aboutDlg').close()">Fermer</button></div>
   </dialog>
   <div id="consentBar" role="region" aria-label="Information vie privée" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:10px 12px;border-radius:14px;background:var(--card2);color:var(--text);border:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13px;">
     Cette appli utilise votre position pour vous guider, sans compte ni traceur. <a href="#" onclick="openAbout();return false;" style="color:inherit;text-decoration:underline;">En savoir plus</a>
@@ -2024,11 +2076,13 @@
         </div>
         <div id="routeMeta" class="sub" style="margin:6px 0;"></div>
         <button id="entBtn" type="button" class="ent-btn" onclick="entOpen()" hidden>📍 Vraie entrée PMR de ce lieu</button>
+        <div id="destA11y" aria-live="polite"></div>
         <div id="rainAdvice" style="display:none;" aria-live="polite"></div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;"><button onclick="quickShare()" aria-label="Partager mon trajet à un proche en un geste">📡 Partager mon trajet</button></div>
         <div id="routeAlts" class="alts" role="radiogroup" aria-label="Choix de l'itinéraire" style="display:none;"></div>
         <div id="routeToiletsBar" style="margin-bottom:8px;"></div>
         <div id="routeElevationBar" class="row" style="flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+        <div id="slopeGauge" aria-live="polite"></div>
         <div class="batt-slot" data-scope="route" style="margin-bottom:6px;"></div>
         <div id="routeWeatherBar" class="row" style="flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
         <div id="routeForecast" class="fc-box" style="display:none;" aria-live="polite"></div>
@@ -2146,6 +2200,7 @@
   <script src="multimodal-router.js"></script>
   <script src="map-engine.js"></script>
   <script src="street-voice.js"></script>
+  <script src="nav-plus.js"></script>
   <script src="habit-engine.js"></script>
   <script>
     const DEFAULT_CENTER = [-0.5632, 47.4784];
@@ -3121,6 +3176,167 @@
       return false;
     }
 
+    // ===== NAV-PLUS : repères, côté d'arrivée, jauge de pente, obstacle en 1 clic, fiche d'accessibilité (nav-plus.js) =====
+    const NPX = () => (typeof NavPlus !== "undefined" ? NavPlus : null);
+    async function npOverpass(q) {
+      for (const ep of PMR_CFG.overpass) {
+        try {
+          const r = await fetchWithTimeout(ep, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "data=" + encodeURIComponent(q) }, 9000);
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      return null;
+    }
+    function npExtras() {                                    // repères déjà chargés par l'appli (aucun réseau)
+      const out = [];
+      try { PmrDataUpdater.store.forEach(f => { const pr = f.properties || {}; if (pr.kind === "crossing" && f.geometry && f.geometry.coordinates) out.push({ kind: "crossing", lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], name: "" }); }); } catch {}
+      try { (allPlaces || []).forEach(pl => { if (pl.cat === "pharmacy" && isFinite(pl.lat)) out.push({ kind: "pharmacy", lat: pl.lat, lon: pl.lon, name: pl.name || "" }); }); } catch {}
+      return out;
+    }
+    function npStepPoint(k) {
+      if (!nav || !currentRoute) return null;
+      const d = nav.stepStarts[k]; return d == null ? null : pointAtDistance(nav.geo, d);
+    }
+    // Charge (cache local puis Overpass) les repères des ~8 prochaines manœuvres
+    function npPrefetch() {
+      const np = NPX(); if (!np || !nav || !currentRoute || nav.npBusy || mmOnboard()) return;
+      const pts = []; for (let k = nav.stepIdx + 1; k < Math.min(currentRoute.steps.length - 1, nav.stepIdx + 9); k++) { const q = npStepPoint(k); if (q) pts.push(q); }
+      if (!pts.length) return;
+      try { np.setExtras(npExtras()); } catch {}
+      const me = nav; me.npBusy = true;
+      np.ensureLandmarks(pts, navigator.onLine ? npOverpass : null).catch(() => {}).then(() => { me.npBusy = false; });
+    }
+    function npLandmark(k) {
+      const np = NPX(); if (!np || !nav || !currentRoute) return null;
+      const st = currentRoute.steps[k]; if (!st || st.alightStop) return null;
+      const P = npStepPoint(k); if (!P) return null;
+      try { return np.pickLandmark(P, currentRoute.coords); } catch { return null; }
+    }
+    const npDecorate = (txt, k) => { const np = NPX(); if (!np || !txt) return txt; try { return np.decorate(txt, npLandmark(k)); } catch { return txt; } };
+    // Côté d'arrivée : produit vectoriel (sens de marche / position du lieu)
+    function npArrivalSpeech() {
+      const np = NPX(); if (!np || !nav || !currentRoute) return null;
+      const o = currentRoute.options || {}, od = o.origDest || {};
+      const dest = { lat: od.lat != null ? od.lat : currentRoute.destLat, lon: od.lon != null ? od.lon : currentRoute.destLon };
+      const name = od.name || currentRoute.destName || "";
+      const cur = pointAtDistance(nav.geo, nav.progress), prev = pointAtDistance(nav.geo, Math.max(0, nav.progress - 12));
+      const r = np.arrivalSide(prev, cur, dest); if (!r) return null;
+      let ph = np.arrivalPhrase({ side: r.side, name }); if (!ph) return null;
+      const note = np.Notes.get(dest.lat, dest.lon);
+      if (note) ph += " Votre note : " + note.replace(/[.\s]+$/, "") + ".";
+      try { const a = np.a11yCached(dest.lat, dest.lon); if (a && a.level !== "unknown") navToast("♿ " + a.label + (note ? " · 📝 " + note : ""), 12000); else if (note) navToast("📝 " + note, 12000); } catch {}
+      return ph;
+    }
+    // ---- Jauge de dénivelé ----
+    async function npGauge(elev, coords) {
+      const box = document.getElementById("slopeGauge"), np = NPX(); if (!box || !np) return;
+      const st = elev && elev.ds && elev.zs ? np.slopeStats(elev.ds, elev.zs) : null;
+      if (st) { box.innerHTML = np.gaugeHTML(st, { zs: elev.zs }); return; }
+      box.innerHTML = "";
+      if (!navigator.onLine) { box.innerHTML = np.inclineHTML([]); return; }
+      const json = await npOverpass(np.inclineQuery(coords));
+      if (document.getElementById("slopeGauge") === box && currentRoute && currentRoute.coords === coords) box.innerHTML = np.inclineHTML(json ? np.inclineList(json) : []);
+    }
+    // ---- Fiche d'accessibilité du lieu + note locale ----
+    let npDest = null;
+    async function npDestCard(lat, lon, name) {
+      const np = NPX(), box = document.getElementById("destA11y"); if (!np || !box) return;
+      npDest = { lat, lon, name };
+      if (activeTransportTab === "car") { box.innerHTML = ""; return; }
+      let res = np.a11yCached(lat, lon);
+      if (!res) {
+        let pl = null; try { pl = (allPlaces || []).find(p => isFinite(p.lat) && geoDist(p.lat, p.lon, lat, lon) < 30 && p.access && p.access !== "unknown"); } catch {}
+        if (pl) res = np.a11yFromPlace(pl);
+      }
+      const draw = r => {
+        if (!npDest || npDest.lat !== lat || npDest.lon !== lon) return;
+        const rr = r || { ...np.a11yFromTags({}), name: "" }, note = np.Notes.get(lat, lon);
+        const nm = rr.name || String(name || "").split(",")[0];
+        box.innerHTML = `<section class="a11yc a11yc-${rr.cls}" aria-label="Accessibilité du lieu : ${escapeHTML(rr.label)}">` +
+          `<span class="a11yc-badge">${rr.ico} ${escapeHTML(rr.label)}</span>` + (nm ? `<div class="a11yc-name">${escapeHTML(nm)}</div>` : "") +
+          (rr.lines.length ? `<ul>${rr.lines.map(l => `<li>${escapeHTML(l)}</li>`).join("")}</ul>` : "") +
+          `<div class="a11yc-note"><label for="npNote">📝 Ma note sur ce lieu</label><textarea id="npNote" maxlength="300" placeholder="Ex. : petite marche de 3 cm à l'entrée">${escapeHTML(note)}</textarea>` +
+          `<div class="a11yc-row"><button type="button" id="npNoteSave" class="go">Enregistrer ma note</button><button type="button" id="npNoteDel">Effacer</button></div><div id="npNoteMsg" class="a11yc-saved" role="status"></div></div></section>`;
+        const msg = t => { const m = document.getElementById("npNoteMsg"); if (m) m.textContent = t; };
+        document.getElementById("npNoteSave").onclick = () => { const v = np.Notes.set(lat, lon, nm, document.getElementById("npNote").value); msg(v ? "✅ Note enregistrée sur cet appareil." : "Note effacée."); };
+        document.getElementById("npNoteDel").onclick = () => { np.Notes.remove(lat, lon); document.getElementById("npNote").value = ""; msg("Note effacée."); };
+      };
+      draw(res);
+      if (!res || res.level === "unknown") {
+        if (!navigator.onLine) return;
+        np.lookupPlace({ lat, lon, name }, npOverpass).then(r => { if (r && (!res || r.level !== "unknown")) { const ta = document.getElementById("npNote"), keep = ta ? ta.value : null; draw(r); if (keep != null && document.getElementById("npNote")) document.getElementById("npNote").value = keep; } }).catch(() => {});
+      }
+    }
+    // ---- Obstacle en 1 clic pendant le guidage ----
+    function npObsOpen() {
+      const np = NPX(), d = document.getElementById("obsDlg"); if (!np || !d || !nav) return;
+      if (mmOnboard()) { navToast("🚊 À bord d'un véhicule : signalez l'obstacle une fois descendu.", 6000); return; }
+      const opts = document.getElementById("obsOpts");
+      opts.innerHTML = np.OBS_CHOICES.map(c => `<button type="button" data-obs="${c.id}">${c.ico} ${escapeHTML(c.label)}</button>`).join("");
+      const ttl = np.obsTtl();
+      document.getElementById("obsTtl").innerHTML = `<legend>Valable</legend>` + np.OBS_TTLS.map(t => `<label><input type="radio" name="obsTtl" value="${t.days}" ${t.days === ttl ? "checked" : ""}> ${t.label}</label>`).join("");
+      opts.onclick = e => { const b = e.target.closest("button[data-obs]"); if (b) { const days = +((document.querySelector('input[name="obsTtl"]:checked') || {}).value) || 1; np.setObsTtl(days); d.close(); npObsReport(b.dataset.obs, days); } };
+      document.getElementById("obsCancel").onclick = () => d.close();
+      if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+      const f = opts.querySelector("button"); if (f) f.focus();
+    }
+    async function npObsReport(id, days) {
+      const np = NPX(); if (!np || !nav || !currentRoute) return;
+      const ch = np.OBS_CHOICES.find(c => c.id === id); if (!ch) return;
+      const me = currentPosition() || pointAtDistance(nav.geo, nav.progress);
+      const pos = id === "lift" ? { lat: me.lat, lon: me.lon } : pointAtDistance(nav.geo, Math.min(nav.geo.total, nav.progress + 8));
+      const obs = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), category: ch.cat, description: ch.cat + " (signalé en navigation)", expires: Date.now() + days * 864e5, lat: pos.lat, lon: pos.lon, confirmationCount: 1, isSupabase: false, np: true };
+      communityObstacles.unshift(obs);
+      try { localStorage.setItem("angers_local_obstacles_v1", JSON.stringify(communityObstacles.filter(o => !o.isSupabase))); } catch {}
+      syncBlockedPoints();
+      avoidSession.unshift({ lat: pos.lat, lon: pos.lon });          // en tête : toujours transmis à Valhalla (exclude_locations)
+      try { renderMapSourcesAndLayers(); } catch {}
+      np.softCue();
+      navToast("🚧 " + ch.cat + " noté — recalcul du détour…", 7000);
+      await rerouteFrom(me.lat, me.lon, 0, "obstacle");
+      if (!nav) return;
+      np.softCue();
+      try {
+        if (projectOnRoute(nav.geo, pos.lat, pos.lon, -1e9).off < 12) { navToast("⚠️ Aucun contournement trouvé : avancez avec prudence.", 9000); speakFR("Je n'ai pas trouvé de contournement. Avancez avec prudence."); }
+        else navToast("✅ Détour calculé : l'obstacle est évité.", 6000);
+      } catch {}
+    }
+    // Icône d'alerte MapLibre sur les obstacles notés
+    function npAlertImage() {
+      const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+      g.fillStyle = "#ffd60a"; g.strokeStyle = "#000"; g.lineWidth = 5; g.lineJoin = "round";
+      g.beginPath(); g.moveTo(32, 6); g.lineTo(60, 56); g.lineTo(4, 56); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#000"; g.fillRect(29, 22, 6, 18); g.beginPath(); g.arc(32, 47, 4, 0, 7); g.fill();
+      return g.getImageData(0, 0, 64, 64);
+    }
+    let _npRetry = 0;
+    function npDrawObstacles() {
+      if (typeof map === "undefined" || !map || !map.isStyleLoaded || typeof map.addSource !== "function") return;
+      if (!map.isStyleLoaded()) { if (!_npRetry) _npRetry = setTimeout(() => { _npRetry = 0; npDrawObstacles(); }, 400); return; }      // style/tuiles en cours de chargement : on réessaie
+      const now = Date.now(), feats = (communityObstacles || []).filter(o => o.np && (!o.expires || o.expires > now)).map(o => ({ type: "Feature", geometry: { type: "Point", coordinates: [o.lon, o.lat] }, properties: { name: o.category } }));
+      const data = { type: "FeatureCollection", features: feats };
+      if (map.getSource("np-obs")) { map.getSource("np-obs").setData(data); return; }
+      try {
+        if (typeof map.hasImage === "function" && !map.hasImage("np-alert")) map.addImage("np-alert", npAlertImage(), { pixelRatio: 2 });
+        map.addSource("np-obs", { type: "geojson", data });
+        map.addLayer({ id: "np-obs-layer", type: "symbol", source: "np-obs", layout: { "icon-image": "np-alert", "icon-size": 0.9, "icon-allow-overlap": true, "icon-ignore-placement": true } });
+      } catch (e) { console.warn("np-obs", e && e.message); }
+    }
+    { const _base = renderMapSourcesAndLayersNow; renderMapSourcesAndLayersNow = function () { try { _base(); } finally { try { npDrawObstacles(); } catch (e) { console.warn("np-obs", e && e.message); } } }; }
+    // ---- Export / effacement ----
+    function npExport() {
+      const np = NPX(); if (!np) return;
+      const blob = new Blob([JSON.stringify(np.exportData(), null, 2)], { type: "application/json" }), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "gps-pmr-mes-donnees.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      setStatus("📤 Export créé (fichier JSON sur votre appareil, rien n'est envoyé).", "ok");
+    }
+    function npEraseNav() {
+      if (!confirm("Effacer mes notes de lieux, les repères en cache et les obstacles notés sur cet appareil ?")) return;
+      try { ["gps_pmr_place_notes_v1", "gps_pmr_landmarks_v1", "gps_pmr_a11y_v1", "angers_local_obstacles_v1"].forEach(k => localStorage.removeItem(k)); } catch {}
+      try { NavPlus.reset(); communityObstacles = (communityObstacles || []).filter(o => o.isSupabase); syncBlockedPoints(); renderMapSourcesAndLayers(); } catch {}
+      setStatus("🧹 Notes, repères et obstacles locaux effacés.", "ok");
+    }
+
     function processGuidance(lat, lon, acc) {
       if (!nav || nav.arrived || !currentRoute) return;
       const car = activeTransportTab === "car";
@@ -3158,6 +3374,7 @@
       while (nav.stepIdx + 1 < nav.stepStarts.length && nav.stepStarts[nav.stepIdx + 1] <= nav.progress + 1) {
         nav.stepIdx++;
       }
+      if (nav.stepIdx !== prevIdx) { try { npPrefetch(); } catch {} }
 
       // 3. Arrivée
       const remaining = Math.max(0, nav.geo.total - nav.progress);
@@ -3211,7 +3428,7 @@
           crossed.forEach(t => nav.spoken.add(next + ":" + t));
           if (dist > T.imminent && !st.alightStop) {
             let txt = null; try { txt = sv && sv.approach(steps, next, dist, sc); } catch {}
-            speakFR((svLead ? svLead + " " : "") + (txt || `Dans ${distanceWords(dist)}, ${lowerFirst(st.instruction)}`), queue);
+            speakFR((svLead ? svLead + " " : "") + npDecorate(txt || `Dans ${distanceWords(dist)}, ${lowerFirst(st.instruction)}`, next), queue);
           }
           if (crossed.includes(T.far[T.far.length - 1])) watchStepNotify(st, dist);
         }
@@ -3220,7 +3437,7 @@
           nav.spoken.add(next + ":imm");
           if (!st.alightStop) {
             let txt = null; try { txt = sv && sv.imminent(steps, next, svTakeAlerts(next), sc); } catch {}
-            if (txt) speakFR(txt);
+            if (txt) speakFR(npDecorate(txt, next));
           }
         }
         // c) maintenant : vibration + montre (et consigne d'origine pour les étapes non gérées par street-voice : transport en commun…)
@@ -3233,7 +3450,13 @@
         }
       } else if (next === lastIdx) {
         // Dernière « manœuvre » = arrivée : un rappel à 50 m
-        if (remaining <= 50 && !nav.spoken.has("arr:50")) {
+        // ~40 m (voiture 60 m) : côté du lieu par produit vectoriel, sinon rappel simple à 50 m
+        if (remaining <= (car ? 60 : 45) && !nav.spoken.has("arr:side")) {
+          nav.spoken.add("arr:side"); nav.spoken.add("arr:50");
+          let ph = null; try { ph = npArrivalSpeech(); } catch {}
+          if (ph) { nav.sideSpoken = true; speakFR(ph, queue); }
+          else speakFR(`Dans ${distanceWords(remaining)}, vous arriverez à destination.`, queue);
+        } else if (remaining <= 50 && !NPX() && !nav.spoken.has("arr:50")) {
           nav.spoken.add("arr:50");
           speakFR(`Dans ${distanceWords(remaining)}, vous arriverez à destination.`, queue);
         }
@@ -3393,7 +3616,7 @@
       if (!simActive) onArrivedSafety();
       stopSimulation();
       const backToCar = currentRoute && currentRoute.options && currentRoute.options.isCarReturn;
-      speakFR((backToCar ? "Vous êtes revenu à votre voiture." : "Vous êtes arrivé à destination.") + entNoteSpeech());
+      speakFR((backToCar ? "Vous êtes revenu à votre voiture." : nav.sideSpoken ? "Vous êtes arrivé." : "Vous êtes arrivé à destination.") + entNoteSpeech());
       try { const eo = currentRoute && currentRoute.options && currentRoute.options.realEntrance; if (eo && eo.note) navToast("📍 Entrée PMR : " + eo.note, 15000); } catch {}
       try { actFinish(!simActive, true); } catch {}
       if ("vibrate" in navigator) { try { navigator.vibrate(VIB.arrive); } catch {} }
@@ -3405,7 +3628,7 @@
     }
 
     // Recalcul depuis la position actuelle (mêmes options : profil fauteuil complet ou costing auto)
-    async function rerouteFrom(lat, lon, cooldown = 15000) {
+    async function rerouteFrom(lat, lon, cooldown = 15000, reason = "") {
       if (!nav || nav.rerouting || Date.now() - nav.lastReroute < cooldown) return;
       const offlineMsg = "Hors ligne : impossible de recalculer, rejoignez le tracé";
       if (!navigator.onLine) {                       // le tracé actuel reste affiché sur la carte
@@ -3415,7 +3638,7 @@
       }
       nav.rerouting = true;
       nav.lastReroute = Date.now();
-      speakFR("Vous vous éloignez de l'itinéraire. Recalcul en cours.");
+      speakFR(reason === "obstacle" ? "Obstacle noté. Recalcul d'un détour." : "Vous vous éloignez de l'itinéraire. Recalcul en cours.");
       updateHud();
 
       const r = currentRoute;
@@ -3436,6 +3659,7 @@
     function beginGuidanceState() {
       nav = buildNavState(currentRoute);
       simDist = 0;
+      try { npPrefetch(); } catch {}
       updateHud();
     }
 
@@ -3720,7 +3944,9 @@
         if (diff > 0.6) ascent += diff;
         else if (diff < -0.6) descent += Math.abs(diff);
       }
-      return { ascent: Math.round(ascent), descent: Math.round(descent) };
+      let ds = null;
+      if (altitudes.length === sampled.length) { ds = [0]; for (let i = 1; i < sampled.length; i++) ds.push(ds[i - 1] + geoDist(sampled[i - 1][1], sampled[i - 1][0], sampled[i][1], sampled[i][0])); }
+      return { ascent: Math.round(ascent), descent: Math.round(descent), ds, zs: ds ? altitudes : null };
     }
 
     function updateRouteElevationAndIrigoFlex(coords, distMeters, usedFallback, destLat, destLon) {
@@ -3733,6 +3959,7 @@
 
       if (activeTransportTab === "car") {
         bar.innerHTML = "";
+        { const sgx = document.getElementById("slopeGauge"); if (sgx) sgx.innerHTML = ""; }
         flexBox.style.display = "none";
         battClear();
         return;
@@ -3759,6 +3986,7 @@
       };
 
       bar.innerHTML = `<span class="badge b-unk">⛰️ Calcul du dénivelé IGN…</span>`;
+      { const sgx = document.getElementById("slopeGauge"); if (sgx) sgx.innerHTML = ""; }
 
       const triggers = [];
       if (distMeters > 1500) triggers.push(`distance importante (${(distMeters / 1000).toFixed(1)} km)`);
@@ -3768,6 +3996,7 @@
       else flexBox.style.display = "none";
 
       fetchRouteElevation(coords).then(elev => {
+        try { npGauge(elev, coords); } catch {}
         if (!elev) {
           bar.innerHTML = `<span class="badge b-unk">⛰️ Dénivelé indisponible</span>`;
           battOnRoute(distMeters, 0, destLat, destLon);
@@ -4722,6 +4951,7 @@
       document.getElementById("routeMeta").textContent = (d.meta || "") + " • itinéraire enregistré";
       document.getElementById("routeSteps").innerHTML = d.steps.map(s => `<div class="step-item">${escapeHTML(s.instruction)} (${s.distance} m)</div>`).join("");
       document.getElementById("routeElevationBar").innerHTML = "";
+      { const sgx = document.getElementById("slopeGauge"); if (sgx) sgx.innerHTML = ""; }
       document.getElementById("routeBox").style.display = "block";
       if (currentRoute.analysis) renderAlerts(currentRoute); else document.getElementById("routeHazardsBar").innerHTML = "";
 
@@ -7002,6 +7232,7 @@
         // Dénivelé + Batterie + IrigoFlex + Météo sol glissant + Toilettes PMR sur le tracé
         if (!options.isReroute) {
           updateRouteElevationAndIrigoFlex(coords, dist, usedFallback, lat, lon);
+          try { npDestCard(lat, lon, name); } catch {}
           updateRouteWeatherAlert(lat, lon); pmrRouteForecast(coords, data.trip.summary.time);
           findToiletsAlongRoute(coords);
         }
@@ -11626,6 +11857,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     async function pmrEraseLocalData() {
       if (!confirm("Effacer toutes les données enregistrées sur cet appareil (favoris, réglages, packs hors ligne, signalements locaux) ?")) return;
       try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(gps_pmr|angers_|pmr_|acceslibre_|sb_)/.test(k)) ks.push(k); } ks.forEach(k => localStorage.removeItem(k)); } catch {}
+      try { NavPlus.reset(); } catch {}
       try { HabitEngine.reload(); HabitEngine.hide(); if (typeof StreetVoice !== "undefined") StreetVoice.cacheClear(); } catch {}
       try { if (window.caches) for (const k of await caches.keys()) if (/^gps-pmr-(data|pmrpack)/.test(k)) await caches.delete(k); } catch {}
       try { if (window.indexedDB) indexedDB.deleteDatabase("gpspmr_offline"); } catch {}

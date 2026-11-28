@@ -4,7 +4,7 @@
 import { mkdirSync, copyFileSync, existsSync, cpSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const REQUIRED = ["index.html", "sw.js", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js"];   // modules multimodal PMR chargés par index.html
+const REQUIRED = ["index.html", "sw.js", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js"];   // modules multimodal PMR chargés par index.html
 const OPTIONAL = ["accueil.html"];
 const fail = msg => { console.error("✖ " + msg); process.exit(1); };
 
