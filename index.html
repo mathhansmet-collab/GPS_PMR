@@ -400,7 +400,7 @@
     .slot-btn { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 2px; min-height: 54px; border-radius: 14px; border: 2px solid var(--border); background: var(--card, var(--bg)); color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation; }
     .slot-btn .si { font-size: 1.35em; line-height: 1; } .slot-btn .sl { font-size: .72em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     .slot-btn.set { border-color: #1a73e8; } .slot-btn.empty { border-style: dashed; opacity: .75; }
-    .slot-edit { flex: 0 0 40px; border-radius: 14px; border: 2px solid var(--border); background: transparent; color: var(--text); font-size: 1.1em; cursor: pointer; } .slot-edit.on { background: #1a73e8; color: #fff; }
+    .slot-edit { flex: 0 0 44px; min-width: 44px; border-radius: 14px; border: 2px solid var(--border); background: transparent; color: var(--text); font-size: 1.1em; cursor: pointer; } .slot-edit.on { background: #1a73e8; color: #fff; }
     .slot-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 40dvh; overflow-y: auto; }
     .slot-opt { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; display: flex; flex-direction: column; min-height: 44px; }
     .slot-opt small { opacity: .7; }
@@ -1178,6 +1178,11 @@
       .sidebar, .pill-bar, .legend, .viewer-card { -webkit-backdrop-filter: blur(12px) saturate(150%) !important; backdrop-filter: blur(12px) saturate(150%) !important; }
       body.sheet-drag .sidebar { will-change: transform; }
     }
+    /* Cibles tactiles : 44 px minimum (56 px en mode gants), y compris cases à cocher (toute l'étiquette est cliquable) */
+    #placesToggle, button[aria-label="Vider le trajet"], .slot-edit { min-width: 44px; }
+    label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), .pmr-check { min-height: 44px; align-items: center; }
+    body.glove-mode button:not(.mic-btn):not(.clear-btn) { min-width: 56px; }
+    body.glove-mode label:has(> input[type="checkbox"]), body.glove-mode .pmr-check { min-height: 56px; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   </style>
 </head>
@@ -2626,9 +2631,12 @@
           const r = await DeviceOrientationEvent.requestPermission();   // iOS : doit venir d'un geste de l'utilisateur
           if (r !== "granted") { compassStarted = false; return; }
         }
-      } catch { compassStarted = false; return; }
+      } catch { /* pas de geste utilisateur, ou API absente (Android) : on écoute quand même, les événements n'arrivent que si l'autorisation existe */ }
 
       const handler = compassHandler = e => {
+        const tNow = performance.now();
+        if (tNow - lastCompassApply < 120) return;                       // 60 évts/s reçus, ~8/s utiles : on filtre avant tout calcul
+        if (!simActive && lastSpeed >= 0.8) return;                      // en marche, le cap vient du GPS : la boussole ne sert pas
         let h = null;
         if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;          // iOS
         else if (e.absolute && typeof e.alpha === "number") {                                 // Android
@@ -2638,8 +2646,8 @@
         compassHeading = h;
         applyCompass();
       };
-      window.addEventListener("deviceorientationabsolute", handler, true);
-      window.addEventListener("deviceorientation", handler, true);
+      // Android : l'événement « absolu » suffit (l'autre double les appels) ; iOS : deviceorientation (webkitCompassHeading)
+      window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", handler, true);
     }
 
     function applyCompass() {
@@ -12019,9 +12027,12 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     let bumpOn = LSget(BUMP_ON, "0") === "1", bumpAttached = false, bumpBucket = null, bumpRun = null, bumpyAvoid = [];
     function bumpSave() { LSset(BUMP_KEY, JSON.stringify(bumpy.slice(-200))); }
     function bumpGate() { return bumpOn && isNavigating && activeTransportTab === "wheelchair" && (lastSpeed || 0) >= 0.4 && !simActive; }
+    let bumpLastEv = 0, bumpGateT = null;
     function bumpHandle(e) {
       const a = e.acceleration; if (!a || a.x == null) return;
       const now = Date.now();
+      if (now - bumpLastEv < 50) return;                                  // 60 évts/s reçus, 20/s suffisent pour une moyenne quadratique sur 1 s
+      bumpLastEv = now;
       if (!bumpGate()) { bumpBucket = null; bumpRun = null; return; }       // à l'arrêt, en voiture / bus / tram : capteur en pause
       if (!bumpBucket) bumpBucket = { t0: now, s: 0, n: 0 };
       bumpBucket.s += a.x * a.x + a.y * a.y + a.z * a.z; bumpBucket.n++;
@@ -12042,6 +12053,11 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       } else if (bumpRun) {
         if (++bumpRun.gap > 1) { const s = bumpRun.seg; bumpRun = null; if (s && distanceMeters(s.a[1], s.a[0], s.b[1], s.b[0]) < 12) { bumpy = bumpy.filter(x => x !== s); bumpSave(); bumpDraw(); } }
       }
+    }
+    // Écouteur actif seulement en roulant (fauteuil, ≥ 0,4 m/s, écran visible) : à l'arrêt ou en voiture il est retiré, le processeur dort
+    function bumpGateSync() {
+      if (!bumpOn || !isNavigating || document.hidden) { bumpDetach(); return; }
+      if (bumpGate()) bumpAttach(); else if (bumpAttached) bumpDetach();
     }
     function bumpAttach() { if (bumpAttached || !bumpOn) return; window.addEventListener("devicemotion", bumpHandle); bumpAttached = true; }
     function bumpDetach() { if (!bumpAttached) return; window.removeEventListener("devicemotion", bumpHandle); bumpAttached = false; bumpBucket = null; bumpRun = null; }
@@ -12100,14 +12116,26 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       try { gid("entBtn").hidden = !currentRoute; } catch {}
       etaRouteHook().catch(() => {});
     }
-    function feat47GuidanceStart() { if (!actSes) actStart(); bumpAttach(); }
+    let gpsIdleT = null;
+    function gpsSetPower(high) {
+      if (!gpsWatchArgs || !gpsWatchArgs[2]) return;
+      if (gpsWatchArgs[2].enableHighAccuracy === high) return;
+      gpsWatchArgs[2] = high ? { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 } : { enableHighAccuracy: false, maximumAge: 10000, timeout: 30000 };
+      if (gpsWatchId != null) { gpsStopWatch(); gpsStartWatch(); }
+    }
+    function feat47GuidanceStart() {
+      clearTimeout(gpsIdleT); gpsSetPower(true);
+      if (!actSes) actStart(); bumpAttach();
+      clearInterval(bumpGateT); bumpGateT = setInterval(bumpGateSync, 2000);
+    }
     function feat47GuidanceStop(wasSim, arrived) {
       try { actFinish(!wasSim && !arrived, false); } catch {}
-      bumpDetach(); crowdSet(false); veilSet(false); veilLastStep = -1; veilLastAlert = ""; stopCompass();
+      bumpDetach(); clearInterval(bumpGateT); bumpGateT = null; crowdSet(false); veilSet(false); veilLastStep = -1; veilLastAlert = ""; stopCompass();
+      clearTimeout(gpsIdleT); gpsIdleT = setTimeout(() => { if (!needsBackgroundGps()) gpsSetPower(false); }, 120000);   // 2 min sans guidage : GPS basse consommation
     }
-    function feat47Cleanup() { if (!isNavigating) stopCompass(); clearInterval(crowdTimer); crowdTimer = null; crowdOn = false; clearTimeout(veilT); bumpDetach(); }
+    function feat47Cleanup() { if (!isNavigating) stopCompass(); clearInterval(crowdTimer); crowdTimer = null; crowdOn = false; clearTimeout(veilT); bumpDetach(); clearInterval(bumpGateT); bumpGateT = null; }
     window.addEventListener("pagehide", feat47Cleanup);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) { bumpBucket = null; bumpRun = null; } });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { bumpDetach(); } else bumpGateSync(); });
     document.addEventListener("DOMContentLoaded", () => { gloveApply(); energyUI(); feat47Sync(); });
     if (document.readyState !== "loading") { gloveApply(); energyUI(); feat47Sync(); }
 
