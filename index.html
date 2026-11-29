@@ -8436,7 +8436,6 @@
       }
       box.innerHTML = L.map(v => {
         const mins = Math.max(1, Math.round(v.timeSec / 60));
-        const nAl = v.alerts ? v.alerts.length : null;
         const sc = v.score;
         const pill = sc != null ? `${sc}<small>confort</small>` : (v.analysis ? `—<small>confort</small>` : `…<small>analyse</small>`);
         return `<button type="button" class="alt-row ${v.key === variants.sel ? "active" : ""}" role="radio" aria-checked="${v.key === variants.sel}" data-k="${v.key}" aria-label="${v.label}, ${mins} minutes, ${fmtDist(v.lengthM)}${sc != null ? ", confort " + sc + " sur 100" : ""}">
@@ -11271,21 +11270,6 @@
     }
 
     // ---------- Requête Overpass unique par cellule (3 familles de données) avec bascule automatique ----------
-    function pmrOverpassQL(b) {
-      const bb = `${b.s.toFixed(5)},${b.w.toFixed(5)},${b.n.toFixed(5)},${b.e.toFixed(5)}`;
-      const K = "^(wheelchair|width|est_width|incline|surface|smoothness|tactile_paving|ramp|kerb|kerb:height)$";
-      return `[out:json][timeout:40][maxsize:33554432];
-(
-  way["highway"~"^(footway|path|pedestrian)$"][~"${K}"~"."](${bb});
-  way["footway"="sidewalk"][~"${K}"~"."](${bb});
-  way["highway"="steps"](${bb});
-  way["highway"="construction"](${bb});
-)->.w;
-.w out tags geom qt;
-${pmrOverpassQLPoints(b, true)}`;
-    }
-    // Vague 1 (immédiate) : places PMR, toilettes, arrêts, bordures, entrées — nœuds seulement, réponse légère
-    // Vague 2 (différée de 600 ms, zoom ≥ 14) : tracés de voirie (trottoirs, escaliers, travaux) avec géométrie
     function pmrOverpassQLWays(b) {
       const bb = `${b.s.toFixed(5)},${b.w.toFixed(5)},${b.n.toFixed(5)},${b.e.toFixed(5)}`;
       const K = "^(wheelchair|width|est_width|incline|surface|smoothness|tactile_paving|ramp|kerb|kerb:height)$";
@@ -13084,7 +13068,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     // ---------- 8. Sol irrégulier (accéléromètre) ----------
     const BUMP_KEY = "gps_pmr_bumpy_v1", BUMP_ON = "gps_pmr_bump_on", BUMP_RMS = 1.5, BUMP_SECS = 4;
     let bumpy = LSjson(BUMP_KEY, []); if (!Array.isArray(bumpy)) bumpy = [];
-    let bumpOn = LSget(BUMP_ON, "0") === "1", bumpAttached = false, bumpBucket = null, bumpRun = null, bumpyAvoid = [];
+    let bumpOn = LSget(BUMP_ON, "0") === "1", bumpAttached = false, bumpBucket = null, bumpRun = null;
     function bumpSave() { LSset(BUMP_KEY, JSON.stringify(bumpy.slice(-200))); }
     function bumpGate() { return bumpOn && isNavigating && activeTransportTab === "wheelchair" && (lastSpeed || 0) >= 0.4 && !simActive; }
     let bumpLastEv = 0, bumpGateT = null;
@@ -13310,7 +13294,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         "Nanterre|92|48.8924|2.2071;Vitry-sur-Seine|94|48.7875|2.3927;Avignon|84|43.9493|4.8055;Poitiers|86|46.5802|0.3404;Créteil|94|48.7904|2.4556;Dunkerque|59|51.0344|2.3768;" +
         "Versailles|78|48.8014|2.1301;Pau|64|43.2951|-0.3708;Avrillé|49|47.5011|-0.5948").split(";").map(s => { const [name, dept, lat, lon] = s.split("|"); return { name, sub: "dép. " + dept, lat: +lat, lon: +lon, offline: true }; });
       const mem = new Map();                       // requête normalisée → suggestions (cache mémoire de session)
-      let isOpen = false, items = [], active = -1, ctrl = null, tDeb = null, tPre = null, pre = null, preCount = 0, lastQ = null;
+      let isOpen = false, items = [], active = -1, ctrl = null, tDeb = null, tPre = null, pre = null, preCount = 0;
       const $ = id => document.getElementById(id);
       const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const LSget = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
