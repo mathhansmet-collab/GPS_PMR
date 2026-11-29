@@ -173,7 +173,7 @@ const recInit=()=>{
     ok(await p.evaluate(()=>!!map.getLayer('pmr-ways-layer')&&!!map.getLayer('pmr-points-layer')&&!!map.getSource('pmr-live-data')),'A1 couches pmr-ways-layer / pmr-points-layer / source pmr-live-data');
     CFG.m1='503'; await p.evaluate(()=>PmrDataUpdater.refresh()); await p.waitForTimeout(1500); CFG.hosts.length=0; await p.evaluate(()=>PmrDataUpdater.refresh()); await p.waitForTimeout(1500); await gotoFar(p); await waitData(p,10); await p.waitForTimeout(1500);
     const st=await p.evaluate(()=>{ const f=[...PmrDataUpdater.store.values()].map(x=>x.properties); const by=id=>f.find(x=>x.id===id)||{}; return {n:f.length, w101:by('osm:way/101').status, w102:by('osm:way/102').status, steps:by('osm:way/103').status, cob:by('osm:way/104').status, k201:by('osm:node/201').status, k202:by('osm:node/202').status, tw:by('osm:node/203').status, bus:by('osm:node/206').status, rep:JSON.parse(JSON.stringify(PmrDataUpdater.report)),
-      parks:f.filter(x=>x.kind==='parking').map(x=>({id:x.id,src:x.src,sources:x.sources})), erp:f.filter(x=>x.kind==='erp').map(x=>({n:x.name,s:x.status})), fc:map.getSource('pmr-live-data')._data.features.length}; });
+      parks:f.filter(x=>x.kind==='parking').map(x=>({id:x.id,src:x.src,sources:x.sources})), erp:f.filter(x=>x.kind==='erp').map(x=>({n:x.name,s:x.status})), fc:map.getSource('pmr-live-data').serialize().data.features.length}; });
     console.log('  store',JSON.stringify({n:st.n,w101:st.w101,w102:st.w102,steps:st.steps,cob:st.cob,k201:st.k201,k202:st.k202,tw:st.tw,bus:st.bus}),JSON.stringify(st.rep));
     ok(st.n>=10,'A2 données chargées',st.n);
     ok(CFG.hosts[0]==='overpass.private.coffee'&&CFG.hosts.includes('overpass.kumi.systems'),'A3 bascule automatique du miroir Overpass',CFG.hosts.slice(0,4));
@@ -189,7 +189,7 @@ const recInit=()=>{
     ok(st.fc===st.n,'A13 GeoJSON de la source = store',[st.fc,st.n]);
     // B. recoloration selon les réglages
     await p.evaluate(()=>{ wcSettings={...wcSettings,width:50,curb:10,slope:3}; updateProfileUI(); }); await p.waitForFunction(()=>PmrDataUpdater.store.get('osm:way/102').properties.status==='blocked',null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(150);
-    const b=await p.evaluate(()=>{ const by=id=>PmrDataUpdater.store.get(id).properties.status; return {w101:by('osm:way/101'),w102:by('osm:way/102'),k201:by('osm:node/201'),src:map.getSource('pmr-live-data')._data.features.find(f=>f.properties.id==='osm:way/101').properties.status}; });
+    const b=await p.evaluate(()=>{ const by=id=>PmrDataUpdater.store.get(id).properties.status; return {w101:by('osm:way/101'),w102:by('osm:way/102'),k201:by('osm:node/201'),src:map.getSource('pmr-live-data').serialize().data.features.find(f=>f.properties.id==='osm:way/101').properties.status}; });
     ok(b.w101==='ok'&&b.k201==='warning'&&b.w102==='blocked'&&b.src==='ok','B1 changement de gabarit → reclassification (largeur 50, bordure 10, pente 3)',b);
     await p.evaluate(()=>{ setAvoidCobbles(true,false); }); await p.waitForFunction(()=>PmrDataUpdater.store.get('osm:way/104').properties.status==='warning',null,{timeout:8000}).catch(()=>{});
     ok(await p.evaluate(()=>PmrDataUpdater.store.get('osm:way/104').properties.status)==='warning','B2 « éviter les pavés » → pavés en orange');

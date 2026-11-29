@@ -114,6 +114,6 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
  const ctx=await browser.newContext({geolocation:{latitude:lat0,longitude:lon0},permissions:['geolocation'],viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await ctx.addInitScript(initScript); const p=await ctx.newPage(); await mock(p,[]); await p.goto('file://'+HTML); await p.waitForTimeout(3500);
  p.on('console',m=>{ if(/error|Error|warn/i.test(m.type()+m.text())) console.log('CONSOLE',m.type(),m.text().slice(0,200)); });
- console.log(await p.evaluate(()=>{ const d=map.getSource('pois')._data.features; const o={}; d.forEach(f=>{ for(const k in f.properties){ const v=f.properties[k]; const t=v===null?'null':typeof v; o[k]=o[k]||new Set(); o[k].add(t);} }); return JSON.stringify(Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[...v]])))+' ids:'+d.map(f=>f.id).join(','); }));
+ console.log(await p.evaluate(()=>{ const d=map.getSource('pois').serialize().data.features; const o={}; d.forEach(f=>{ for(const k in f.properties){ const v=f.properties[k]; const t=v===null?'null':typeof v; o[k]=o[k]||new Set(); o[k].add(t);} }); return JSON.stringify(Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[...v]])))+' ids:'+d.map(f=>f.id).join(','); }));
  await browser.close();
 })();

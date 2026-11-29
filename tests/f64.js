@@ -40,7 +40,7 @@ const H={'access-control-allow-origin':'*'};
   await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
   ok((await E(()=>typeof NavPlus))==='object','module nav-plus chargé'); ok(bad404.length===0,'aucun 404',bad404);
   const sw=await E(async()=>{ const ks=await caches.keys(); const k=ks.find(x=>/gps-pmr-app-v/.test(x)); const c=await caches.open(k); return {k,np:(await c.keys()).some(r=>/nav-plus\.js/.test(r.url))}; }).catch(()=>null);
-  ok(!sw||(sw.k==='gps-pmr-app-v22'&&sw.np),'cache SW v17 contient nav-plus.js',sw);
+  ok(!sw||(sw.k==='gps-pmr-app-v23'&&sw.np),'cache SW v17 contient nav-plus.js',sw);
 
   const setup=async(o={})=>{ await E(v=>{
       const lat0=47.47, lon0=-0.56, k=111320, cl=Math.cos(lat0*Math.PI/180), dLon=m=>m/(k*cl), idx=m=>m/10;
@@ -119,7 +119,7 @@ const H={'access-control-allow-origin':'*'};
   ok(vpay.length>=1&&vpay[vpay.length-1].locations[0].lat!==undefined,'recalcul immédiat depuis la position actuelle',vpay.length);
   say=await said(); ok(say.some(t=>/Obstacle noté\. Recalcul d'un détour\./.test(t)),'annonce vocale du recalcul',say);
   await p.waitForTimeout(900);
-  const ly=await E(()=>({src:!!map.getSource('np-obs'),n:map.getSource('np-obs')&&map.getSource('np-obs')._data&&map.getSource('np-obs')._data.features.length,layer:!!map.getLayer('np-obs-layer'),img:map.hasImage&&map.hasImage('np-alert')})); ok(ly.src&&ly.n===1&&ly.layer&&ly.img,'icône d\'alerte sur la carte MapLibre',ly);
+  const ly=await E(()=>({src:!!map.getSource('np-obs'),n:map.getSource('np-obs')&&map.getSource('np-obs').serialize().data&&map.getSource('np-obs').serialize().data.features.length,layer:!!map.getLayer('np-obs-layer'),img:map.hasImage&&map.hasImage('np-alert')})); ok(ly.src&&ly.n===1&&ly.layer&&ly.img,'icône d\'alerte sur la carte MapLibre',ly);
   ok(await E(()=>blockedPoints.some(q=>Math.abs(q.lat-JSON.parse(localStorage.getItem('angers_local_obstacles_v1'))[0].lat)<1e-9)),'obstacle ajouté aux points à éviter pour les prochains calculs');
   ok((await E(()=>document.getElementById('obsDlg').open))===false,'menu refermé');
   // permanent + ascenseur : position actuelle

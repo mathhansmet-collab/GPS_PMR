@@ -103,14 +103,14 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   // ===== 8. sol vibrant =====
   const bz=await E(()=>{ bumpOn=true; bumpy=[]; let i=0; window.currentPosition=()=>({lat:47.47003+i*0.00005,lon:-0.5600+i*0.00003}); for(i=0;i<6;i++) bumpTick(2.4); const n=bumpy.length; bumpTick(0.1); bumpTick(0.1); return {n,len:bumpy.length}; });
   ok(bz.n===1&&bz.len===1,'4 s de vibrations → un tronçon enregistré',bz);
-  ok(await E(()=>!!map.getLayer('bumpy-layer')&&map.getSource('bumpy-src')._data.features.length===1&&map.getPaintProperty('bumpy-layer','line-dasharray')!=null),'tronçon dessiné en pointillés orange');
+  ok(await E(()=>!!map.getLayer('bumpy-layer')&&map.getSource('bumpy-src').serialize().data.features.length===1&&map.getPaintProperty('bumpy-layer','line-dasharray')!=null),'tronçon dessiné en pointillés orange');
   await E(()=>{ bumpBucket=null; window.dispatchEvent(Object.assign(new Event('devicemotion'),{acceleration:{x:5,y:5,z:5}})); });
   ok(await E(()=>bumpy.length===1&&bumpRun===null),'capteur en pause à l\'arrêt / hors guidage');
   vcalls.length=0; await E(()=>{ const s=bumpy[0]; const mid={lat:(s.a[1]+s.b[1])/2,lon:(s.a[0]+s.b[0])/2}; routeTo(mid.lat+0.0001,mid.lon+0.0003,'Test'); }); await W(1500);
   ok(vcalls.length&&vcalls[0].ex.some(e=>Math.abs(e.lat-47.47015)<0.0003),'tronçon vibrant pénalisé dans le calcul (exclude_locations)',vcalls[0]&&vcalls[0].ex);
   vFailBump=true; vcalls.length=0; await E(()=>{ routeTo(47.4702,-0.5596,'Test2'); }); await W(2000);
   ok(vcalls.length>=2&&vcalls[vcalls.length-1].ex.every(e=>!(e.lat>47.4701&&e.lat<47.4705))&&await E(()=>!!currentRoute),'aucun trajet sans le tronçon → relance sans pénalité',vcalls.map(x=>x.ex.length)); vFailBump=false;
-  await E(()=>{ bumpOpen(); }); ok(await E(()=>document.querySelectorAll('#bumpList .rep-row').length===1),'liste des tronçons vibrants'); await E(()=>{ bumpDel(bumpy[0].id); }); ok(await E(()=>bumpy.length===0&&map.getSource('bumpy-src')._data.features.length===0),'suppression d\'un tronçon'); await E(()=>gid('bumpDlg').close());
+  await E(()=>{ bumpOpen(); }); ok(await E(()=>document.querySelectorAll('#bumpList .rep-row').length===1),'liste des tronçons vibrants'); await E(()=>{ bumpDel(bumpy[0].id); }); ok(await E(()=>bumpy.length===0&&map.getSource('bumpy-src').serialize().data.features.length===0),'suppression d\'un tronçon'); await E(()=>gid('bumpDlg').close());
   ok(await E(()=>{ bumpOn=true; bumpAttach(); const a=bumpAttached; bumpDetach(); return a&&!bumpAttached; }),'écouteur devicemotion attaché puis retiré (pas de fuite)');
   // ===== B. multi-villes =====
   ok(await E(()=>map.getSource('pmr-live-data').serialize().cluster===true&&!!map.getLayer('pmr-clusters')),'clustering natif des lieux PMR (clusterMaxZoom 14, rayon 45)');

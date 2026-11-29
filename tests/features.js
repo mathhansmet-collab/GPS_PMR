@@ -82,10 +82,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await a.evaluate(()=>routeTo(47.4806,-0.5600,'Gare Saint-Laud'));
   await a.waitForTimeout(7000);
   out.alts=await a.evaluate(()=>variants.list.map(v=>[v.key,Math.round(v.timeSec/60),v.lengthM,v.score,v.alerts&&v.alerts.length]));
-  out.altLines=await a.evaluate(()=>map.getSource('route-alts')?map.getSource('route-alts')._data.features.map(f=>f.properties.key):null);
+  out.altLines=await a.evaluate(()=>map.getSource('route-alts')?map.getSource('route-alts').serialize().data.features.map(f=>f.properties.key):null);
   await a.screenshot({path:'shot_feat_alts.png'});
   await a.evaluate(()=>selectRouteVariant('short')); await a.waitForTimeout(1500);
-  out.selected=await a.evaluate(()=>({k:currentRoute.variantKey,title:document.getElementById('routeTitle').textContent,lines:map.getSource('route-alts')._data.features.map(f=>f.properties.key)}));
+  out.selected=await a.evaluate(()=>({k:currentRoute.variantKey,title:document.getElementById('routeTitle').textContent,lines:map.getSource('route-alts').serialize().data.features.map(f=>f.properties.key)}));
   // ---------- Synchro ----------
   await a.evaluate(()=>{ addFavorite('Domicile',47.4784,-0.5632); });
   await a.evaluate(()=>createSyncCode()); await a.waitForTimeout(1500);

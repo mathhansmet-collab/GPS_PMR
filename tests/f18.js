@@ -140,7 +140,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   ok(res&&res.st.join()==='open,open'&&res.back&&res.legs===3,'tournée calculée : 2 étapes ouvertes + retour',res);
   ok(await a.evaluate(()=>document.getElementById('tripSummary').textContent.includes('Tous les lieux sont ouverts')),'résumé « tous ouverts »');
   await a.waitForTimeout(400);
-  ok(await a.evaluate(()=>{const s=map.getSource('trip-line'); return !!s&&s._data&&s._data.geometry.coordinates.length>10;}),'tracé de la tournée sur la carte');
+  ok(await a.evaluate(()=>{const s=map.getSource('trip-line'); return !!s&&s.serialize().data&&s.serialize().data.geometry.coordinates.length>10;}),'tracé de la tournée sur la carte');
   ok(await a.evaluate(()=>document.querySelectorAll('#tripList .trip-row').length===2&&document.querySelectorAll('#tripList .badge.b-yes').length===2),'2 lignes avec badge « ouvert »');
   // lieu fermé
   await a.evaluate(()=>tripAdd(allPlaces.find(p=>p.name==='Pharmacie Fermée')));

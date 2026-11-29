@@ -19,11 +19,11 @@ await p.route('**/*',async r=>{const u=r.request().url(); const H={'access-contr
  if(u.includes('geocodage/reverse'))return r.fulfill({contentType:'application/json',headers:H,body:JSON.stringify({features:[{properties:{city:'Lyon'}}]})});
  return r.fulfill({status:404,body:'',headers:H});});
 await p.goto('file://'+HTML); await p.waitForTimeout(6000);
-const tram=await p.evaluate(()=>map.getSource('tram')&&map.getSource('tram')._data.features.map(f=>f.properties.shortName+f.properties.color+f.properties.acc));
+const tram=await p.evaluate(()=>map.getSource('tram')&&map.getSource('tram').serialize().data.features.map(f=>f.properties.shortName+f.properties.color+f.properties.acc));
 console.log('tram',JSON.stringify(tram));
 await p.evaluate(()=>{const c=document.querySelector('[data-layer=\"bus\"]'); c.click();}); await p.waitForTimeout(3000);
-const bus=await p.evaluate(()=>({n:map.getSource('bus-lines')._data.features.map(f=>f.properties.shortName+f.properties.color+f.properties.acc),vis:map.getLayoutProperty('bus-lines-layer','visibility')}));
-console.log('bus',JSON.stringify(bus)); const px=await p.evaluate(()=>{const f=map.getSource('tram')._data.features[0].geometry.coordinates[0][3]; const pt=map.project(f); return [pt.x,pt.y];});
+const bus=await p.evaluate(()=>({n:map.getSource('bus-lines').serialize().data.features.map(f=>f.properties.shortName+f.properties.color+f.properties.acc),vis:map.getLayoutProperty('bus-lines-layer','visibility')}));
+console.log('bus',JSON.stringify(bus)); const px=await p.evaluate(()=>{const f=map.getSource('tram').serialize().data.features[0].geometry.coordinates[0][3]; const pt=map.project(f); return [pt.x,pt.y];});
 await p.mouse.click(px[0],px[1]); await p.waitForTimeout(800);
 console.log('popup',await p.evaluate(()=>{const e=document.querySelector('.maplibregl-popup');return e?e.innerText.replace(/\n+/g,' | '):null;}));
 console.log('queries',q.map(s=>s.slice(0,50)));

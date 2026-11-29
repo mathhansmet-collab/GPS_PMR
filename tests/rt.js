@@ -31,14 +31,14 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
    if(u.includes('geocodage/reverse'))return r.fulfill({contentType:'application/json',headers:H,body:JSON.stringify({features:[{properties:{city:'Brest'}}]})});
    return r.fulfill({status:404,body:'',headers:H});});
   await p.goto('file://'+HTML); await p.waitForTimeout(mode==='nofeed'?3500:5500);
-  const s=await p.evaluate(()=>({net:RT.net&&RT.net.t,v:RT.net&&RT.net.v,n:map.getSource('rt-vehicles')?map.getSource('rt-vehicles')._data.features.length:null,info:document.getElementById('rtInfo').textContent,bus:map.getSource('bus-lines')?map.getSource('bus-lines')._data.features.length:null,busVis:visibleLayers.bus,fails:RT.fails}));
+  const s=await p.evaluate(()=>({net:RT.net&&RT.net.t,v:RT.net&&RT.net.v,n:map.getSource('rt-vehicles')?map.getSource('rt-vehicles').serialize().data.features.length:null,info:document.getElementById('rtInfo').textContent,bus:map.getSource('bus-lines')?map.getSource('bus-lines').serialize().data.features.length:null,busVis:visibleLayers.bus,fails:RT.fails}));
   console.log(mode,JSON.stringify(s));
   if(mode==='ok'){
     ok(s.net==='Horaires bus et tramways Brest métropole','réseau de Brest retrouvé dans le catalogue (pas les autocars régionaux)',s.net);
     ok(s.n===2,'2 véhicules valides affichés (position nulle écartée)',s.n);
     ok(/Temps réel/.test(s.info)&&/2 véhicules/.test(s.info),'bandeau temps réel',s.info);
     ok(s.bus===1&&s.busVis,'lignes de bus chargées automatiquement à Brest',s.bus);
-    const pt=await p.evaluate(()=>{const f=map.getSource('rt-vehicles')._data.features[0].geometry.coordinates;const q=map.project(f);return [q.x,q.y];});
+    const pt=await p.evaluate(()=>{const f=map.getSource('rt-vehicles').serialize().data.features[0].geometry.coordinates;const q=map.project(f);return [q.x,q.y];});
     await p.mouse.click(pt[0],pt[1]); await p.waitForTimeout(600);
     const pop=await p.evaluate(()=>{const e=document.querySelector('.maplibregl-popup');return e&&e.innerText;});
     ok(pop&&/temps réel/i.test(pop)&&/12/.test(pop),'popup véhicule',pop);

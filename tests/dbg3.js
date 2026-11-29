@@ -115,7 +115,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
  await ctx.addInitScript(initScript); const p=await ctx.newPage(); await mock(p,[]); await p.goto('file://'+HTML); await p.waitForTimeout(3500);
  p.on('console',m=>{ if(/error|Error|warn/i.test(m.type()+m.text())) console.log('CONSOLE',m.type(),m.text().slice(0,200)); });
  console.log(await p.evaluate(async()=>{ const errs=[]; map.on('error',e=>errs.push(e.sourceId+':'+(e.error&&e.error.message)));
-  const base=map.getSource('pois')._data.features; const keys=Object.keys(base[0].properties);
+  const base=map.getSource('pois').serialize().data.features; const keys=Object.keys(base[0].properties);
   const out={}; 
   for(const k of ['none',...keys]){ const feats=base.map(f=>{const pr={...f.properties}; if(k!=='none') delete pr[k]; return {type:'Feature',geometry:f.geometry,properties:pr};});
     map.addSource('b'+k,{type:'geojson',cluster:true,clusterRadius:46,data:{type:'FeatureCollection',features:feats}}); map.addLayer({id:'bl'+k,type:'circle',source:'b'+k}); }

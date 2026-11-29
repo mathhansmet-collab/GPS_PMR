@@ -146,7 +146,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   ok(badges,'badge « Ouvert » affiché');
   ok(await a.evaluate(()=>document.getElementById('dirFineNote').style.display==='block'),'note de filtre affichée');
   await a.waitForTimeout(500);
-  await a.waitForTimeout(400); const mapCount=await a.evaluate(()=>map.getSource('pois')._data.features.map(f=>f.properties.name));
+  await a.waitForTimeout(400); const mapCount=await a.evaluate(()=>map.getSource('pois').serialize().data.features.map(f=>f.properties.name));
   ok(mapCount.length===n1.length&&mapCount.includes('Pharmacie Test'),'la carte applique aussi les filtres',mapCount);
   await a.screenshot({path:'shot_f13_dir_pc.png'});
   await a.evaluate(()=>document.querySelector('#dirFineChips [data-f="open"]').click());

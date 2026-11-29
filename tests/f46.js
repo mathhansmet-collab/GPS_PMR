@@ -23,8 +23,8 @@ const open=async(ctx)=>{ const p=await ctx.newPage(); p.errs=[]; p.on('pageerror
   const ctx=await b.newContext({viewport:{width:900,height:700},geolocation:{latitude:47.4738,longitude:-0.5563},permissions:['geolocation']}); await mockCtx(ctx);
   let p=await open(ctx);
   await p.evaluate(()=>{ map.jumpTo({center:[-0.5563,47.4738],zoom:14}); if(!visibleLayers.rt) toggleMapLayer('rt',document.querySelector('[data-layer=rt]')); rtSetCity('Angers'); });
-  await p.waitForFunction(()=>map.getSource('rt-vehicles')&&map.getSource('rt-vehicles')._data&&map.getSource('rt-vehicles')._data.features&&map.getSource('rt-vehicles')._data.features.length>0,null,{timeout:15000}).catch(()=>{});
-  const f=await p.evaluate(()=>map.getSource('rt-vehicles')._data.features.map(x=>x.properties));
+  await p.waitForFunction(()=>map.getSource('rt-vehicles')&&map.getSource('rt-vehicles').serialize().data&&map.getSource('rt-vehicles').serialize().data.features&&map.getSource('rt-vehicles').serialize().data.features.length>0,null,{timeout:15000}).catch(()=>{});
+  const f=await p.evaluate(()=>map.getSource('rt-vehicles').serialize().data.features.map(x=>x.properties));
   ok(irigoHits.length>=1&&/data\.angers\.fr/.test(irigoHits[0]),'Angers : flux JSON data.angers.fr interrogé (aucun GTFS-RT, aucun relais)',irigoHits[0]);
   ok(f.length===2,'2 véhicules valides (enregistrement sans coordonnées ignoré)',f.length);
   ok(f[0].route==='A'&&f[0].dest.includes('Roseraie')&&f[0].bearing===90&&f[0].wc==='yes'&&f[0].inf===1,'ligne, destination, cap, accessibilité déduite',f[0]);

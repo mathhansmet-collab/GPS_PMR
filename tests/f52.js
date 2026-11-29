@@ -62,10 +62,10 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   ok(await E(()=>typeof slopeToggle==='function'&&typeof slopeDraw==='function'),'fonctions pentes présentes');
   await E(()=>{ slopeColorOn=true; const g=makeRouteGeo(currentRoute.coords||currentRoute.geometry&&currentRoute.geometry.coordinates); lastSlope={coords:currentRoute.coords||currentRoute.geometry.coordinates,ds:[0,20,40,60,80],zs:[0,0,0,6,12],limit:6}; slopeDraw(); });
   await W(500);
-  const feats=await E(()=>{ const s=map.getSource('route-slope'); return s&&s._data&&s._data.features?s._data.features.map(f=>f.properties.c):null; });
+  const feats=await E(()=>{ const s=map.getSource('route-slope'); return s&&s.serialize().data&&s.serialize().data.features?s.serialize().data.features.map(f=>f.properties.c):null; });
   ok(feats&&feats.includes('over')&&feats.includes('ok'),'tracé coloré : segments ok + over',feats);
   await E(()=>slopeToggle()); await W(200);
-  const off=await E(()=>{ const s=map.getSource('route-slope'); return s&&s._data&&s._data.features?s._data.features.length:-1; }); ok(off===0,'bascule « pentes en couleur » : masquées',off);
+  const off=await E(()=>{ const s=map.getSource('route-slope'); return s&&s.serialize().data&&s.serialize().data.features?s.serialize().data.features.length:-1; }); ok(off===0,'bascule « pentes en couleur » : masquées',off);
   await E(()=>slopeToggle());
   // 8. vibrations montre
   const wk=await E(()=>({turn:watchKind('Tournez à gauche'),soon:watchKind('Dans 50 m'),arr:watchKind('🏁 Arrivée'),al:watchKind('⚠️ Escalier'),ba:watchKind('🔋 Batterie'),inf:watchKind('🧭 Info')}));

@@ -32,11 +32,11 @@
   <link rel="dns-prefetch" href="https://transport.data.gouv.fr" />
   <link rel="preload" as="fetch" href="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" crossorigin />
   <!-- MapLibre embarqué (vendor/maplibre/, copié par prepare-web.mjs) : la carte démarre sans réseau. CDN seulement en dernier recours. -->
-  <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
+  <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css'" />
   <!-- Three.js (avatar 3D) : chargé à la demande par Navigation3DAvatar (vendor/three/, puis CDN) — plus au démarrage -->
   <script src="vendor/maplibre/maplibre-gl.js"></script>
-  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');</script>
-  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');</script>
+  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>');</script>
+  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>');</script>
   <style>
     :root {
       --bg: rgba(255, 255, 255, 0.92);

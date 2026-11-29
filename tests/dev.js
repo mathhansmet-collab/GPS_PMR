@@ -34,8 +34,8 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
   await p.goto('file://'+HTML); await p.waitForTimeout(mode==='nofeed'?3500:5500);
   await p.evaluate(()=>switchModeTab('bus')).catch(()=>{});
   await p.waitForTimeout(1500);
-  await p.waitForFunction(()=>map.getSource('rt-vehicles')&&map.getSource('rt-vehicles')._data.features.length>0,null,{timeout:12000}).catch(()=>{});
-  const s=await p.evaluate(()=>({net:RT.net&&RT.net.t,n:map.getSource('rt-vehicles')?map.getSource('rt-vehicles')._data.features.length:null,chips:[...document.querySelectorAll('#busLineFilters .line-filter-btn')].map(x=>x.textContent),title:document.getElementById('selectedBusLineTitle').textContent,w:innerWidth,overflowX:document.documentElement.scrollWidth>innerWidth+1}));
+  await p.waitForFunction(()=>map.getSource('rt-vehicles')&&map.getSource('rt-vehicles').serialize().data.features.length>0,null,{timeout:12000}).catch(()=>{});
+  const s=await p.evaluate(()=>({net:RT.net&&RT.net.t,n:map.getSource('rt-vehicles')?map.getSource('rt-vehicles').serialize().data.features.length:null,chips:[...document.querySelectorAll('#busLineFilters .line-filter-btn')].map(x=>x.textContent),title:document.getElementById('selectedBusLineTitle').textContent,w:innerWidth,overflowX:document.documentElement.scrollWidth>innerWidth+1}));
   console.log(dev,JSON.stringify(s));
   ok(s.n===2,dev+' : véhicules temps réel',s.n);
   ok(s.chips.includes('12'),dev+' : puce de la ligne 12 (Brest)',s.chips);
