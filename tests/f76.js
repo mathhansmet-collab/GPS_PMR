@@ -16,10 +16,10 @@ const STYLE='{"version":8,"sources":{},"layers":[{"id":"bg","type":"background",
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000});
   ok(await p.evaluate(()=>!document.getElementById('mapSnap')||!window.__snap),'1er lancement : pas de placeholder');
-  await p.evaluate(()=>map.jumpTo({center:[2.3522,48.8566],zoom:13.5})); await p.waitForTimeout(3500);
-  const st=await p.evaluate(()=>({cam:JSON.parse(localStorage.getItem('gps_pmr_cam_v1')),snap:(JSON.parse(localStorage.getItem('gps_pmr_snap_v1'))||{}).i?.length}));
+  await p.evaluate(()=>map.jumpTo({center:[2.3522,48.8566],zoom:13.5})); await p.waitForTimeout(5500);
+  const st=await p.evaluate(()=>({cam:JSON.parse(localStorage.getItem('gps_pmr_cam_v1')),snap:(JSON.parse(localStorage.getItem('gps_pmr_snap_v2'))||{}).i?.length}));
   ok(st.cam&&Math.abs(st.cam.c[0]-2.3522)<1e-3&&st.snap>500,'vue et instantané mémorisés',st);
-  const dim=await p.evaluate(()=>new Promise(res=>{ const s=JSON.parse(localStorage.getItem('gps_pmr_snap_v1')); const im=new Image(); im.onload=()=>res({w:im.naturalWidth,h:im.naturalHeight,cw:map.getCanvas().width,kb:Math.round(s.i.length/1024)}); im.src=s.i; }));
+  const dim=await p.evaluate(()=>new Promise(res=>{ const s=JSON.parse(localStorage.getItem('gps_pmr_snap_v2')); const im=new Image(); im.onload=()=>res({w:im.naturalWidth,h:im.naturalHeight,cw:map.getCanvas().width,kb:Math.round(s.i.length/1024)}); im.src=s.i; }));
   ok(dim.w>=Math.min(2200,dim.cw)*0.98,'image mémorisée en pleine définition ('+dim.w+'×'+dim.h+' px pour un canevas de '+dim.cw+', '+dim.kb+' Ko)',dim);
   // rechargement : le placeholder doit être visible dès DOMContentLoaded, la carte naît au bon endroit
   const seen=[]; await p.addInitScript(()=>{ document.addEventListener('DOMContentLoaded',()=>{ const d=document.getElementById('mapSnap'); window.__dcl=d?{cls:d.className,bg:getComputedStyle(d).backgroundImage.slice(0,22),disp:getComputedStyle(d).display}:null; }); });
@@ -30,6 +30,11 @@ const STYLE='{"version":8,"sources":{},"layers":[{"id":"bg","type":"background",
   const t0=Date.now(); await p.waitForFunction(()=>!document.getElementById('mapSnap'),null,{timeout:9000}).catch(()=>{}); const gone=Date.now()-t0;
   ok(gone<1500,'image temporaire retirée dès que la vraie carte est dessinée ('+gone+' ms après la carte prête)',gone);
   ok(await p.evaluate(()=>!document.getElementById('mapSnap')),'placeholder retiré quand la vraie carte est prête');
+  // anciennes images floues (v1) ou trop petites : jamais affichées, et v1 supprimée
+  await p.evaluate(()=>{ const s=JSON.parse(localStorage.getItem('gps_pmr_snap_v2')); localStorage.setItem('gps_pmr_snap_v1',JSON.stringify(s)); s.pw=300; localStorage.setItem('gps_pmr_snap_v2',JSON.stringify(s)); });
+  await p.reload(); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000});
+  ok(await p.evaluate(()=>!window.__snap),'image trop petite (floue) : jamais affichée');
+  await p.waitForTimeout(500); ok(await p.evaluate(()=>localStorage.getItem('gps_pmr_snap_v1')===null),'ancienne clé v1 supprimée');
   // fenêtre de taille différente : pas de placeholder (image décalée)
   await p.setViewportSize({width:1000,height:700}); await p.reload(); await p.waitForFunction(()=>window.map&&map.getStyle());
   ok(await p.evaluate(()=>!window.__snap),'taille de fenêtre différente : pas de placeholder');

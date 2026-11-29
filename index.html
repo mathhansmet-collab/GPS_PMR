@@ -1468,8 +1468,8 @@
 <body>
   <div id="map" role="region" aria-label="Carte interactive GPS PMR"><div id="mapSnap" aria-hidden="true"></div></div>
   <script>/* Rechargement instantané : dernière image de la carte affichée dès le premier rendu (retirée dès que la vraie carte est prête) */
-  (function(){try{var s=JSON.parse(localStorage.getItem("gps_pmr_snap_v1")||"null"),c=JSON.parse(localStorage.getItem("gps_pmr_cam_v1")||"null"),d=document.getElementById("mapSnap");
-  if(!s||!c||!d||location.search.indexOf("suivi")>-1||Date.now()-s.t>6048e5||Math.abs(s.w-innerWidth)>2||Math.abs(s.h-innerHeight)>2||s.r!==(window.devicePixelRatio||1)||Math.abs(s.c[0]-c.c[0])>1e-6||Math.abs(s.c[1]-c.c[1])>1e-6||Math.abs(s.z-c.z)>1e-3)return;
+  (function(){try{var s=JSON.parse(localStorage.getItem("gps_pmr_snap_v2")||"null"),c=JSON.parse(localStorage.getItem("gps_pmr_cam_v1")||"null"),d=document.getElementById("mapSnap");
+  if(!s||!c||!d||location.search.indexOf("suivi")>-1||Date.now()-s.t>6048e5||Math.abs(s.w-innerWidth)>2||Math.abs(s.h-innerHeight)>2||s.r!==(window.devicePixelRatio||1)||!(s.pw>=Math.min(2000,innerWidth*s.r*0.92))||Math.abs(s.c[0]-c.c[0])>1e-6||Math.abs(s.c[1]-c.c[1])>1e-6||Math.abs(s.z-c.z)>1e-3)return;
   d.style.backgroundImage="url("+s.i+")";d.className="on";window.__snap=1}catch(e){}})();</script>
 
   <!-- HUD de guidage (visible seulement en mode navigation) -->
@@ -2513,6 +2513,7 @@
         map.on("move", () => { const c = map.getCenter(); if (START_CAM && (Math.abs(c.lng - START_CAM.c[0]) > 1e-5 || Math.abs(c.lat - START_CAM.c[1]) > 1e-5 || Math.abs(map.getZoom() - START_CAM.z) > 0.01 || Math.abs(map.getPitch()) > 1)) drop(); });   // la vue a bougé : l'image ne correspond plus
         setTimeout(drop, 5000);                    // filet de sécurité : jamais plus de 5 s d image (l image est nette : pleine définition) (réseau coupé, carte sans fin de chargement)
       } else if (snapEl) snapEl.remove();
+      try { localStorage.removeItem("gps_pmr_snap_v1"); } catch {}
       if (VIEWER_ID) return;
       const flat = () => Math.abs(map.getPitch()) < 1 && Math.abs(map.getBearing()) < 1;
       const saveCam = () => { try { if (isNavigating) return; const c = map.getCenter(); localStorage.setItem("gps_pmr_cam_v1", JSON.stringify({ c: [+c.lng.toFixed(6), +c.lat.toFixed(6)], z: +map.getZoom().toFixed(3), t: Date.now() })); } catch {} };
@@ -2520,7 +2521,7 @@
       map.on("idle", () => {
         clearTimeout(tSnap);
         tSnap = setTimeout(() => {
-          if (document.hidden || isNavigating || !flat() || !map.loaded()) return;
+          if (document.hidden || isNavigating || !flat() || !map.isStyleLoaded() || !map.areTilesLoaded()) return;
           saveCam();
           map.once("render", () => {                                     // le tampon WebGL n'est lisible que pendant le rendu
             try {
@@ -2534,7 +2535,7 @@
                   let img = t.toDataURL("image/jpeg", 0.8);
                   if (img.length > 900000) img = t.toDataURL("image/jpeg", 0.62);
                   if (img.length > 1300000) return;
-                  localStorage.setItem("gps_pmr_snap_v1", JSON.stringify({ i: img, ...meta, t: Date.now() }));
+                  localStorage.setItem("gps_pmr_snap_v2", JSON.stringify({ i: img, ...meta, pw: t.width, t: Date.now() })); localStorage.removeItem("gps_pmr_snap_v1");   // v1 = anciennes images floues, supprimées
                 } catch {}
               }, { timeout: 3000 });
             } catch {}

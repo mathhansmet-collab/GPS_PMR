@@ -5,8 +5,8 @@ name: Publier le site (GitHub Pages, version construite)
 # ou décommentez « push » ci-dessous pour publier à chaque modification de la branche principale.
 on:
   workflow_dispatch:
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read

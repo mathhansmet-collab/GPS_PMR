@@ -10,7 +10,7 @@
     ["Historique et trajets", /hist|trip|last_route|activity|habits/],
     ["Notes, repères et obstacles", /place_notes|landmarks|a11y|obstacles|entrances|corrections|bumpy|safety/],
     ["Profil PMR, réglages et affichage", /wc_settings|energy|actset|theme|dark|eco|glove|large|voice|tts|legend|contrast|avatar|fine|sheet|sb_|places_|acc_open|consent|tuto|meter|batt|saver|watch|slope|mm_|obs_ttl|live_layer|rt_proxy|bg_audio|cities|city_last|ios_hint|al_id|sync|tomb|rcnames/],
-    ["Dernière vue de la carte (position)", /cam_v1|lastpos|snap_v1|sv_geo/],
+    ["Dernière vue de la carte (position)", /cam_v1|lastpos|snap_v\d|sv_geo/],
     ["Données en cache (lieux, rues, transports)", /zone|streetcache|muni|irigo|pan_v2|pmr_cols|offline|transit/]
   ];
   function cat(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][1].test(k)) return CATS[i][0]; return "Autres réglages"; }
@@ -38,7 +38,7 @@
       document.body.appendChild(d);
       $("dataClose").onclick = function () { d.close(); };
       $("dataExport").onclick = exportAll;
-      $("dataErasePos").onclick = function () { if (confirm("Effacer la dernière vue de la carte, la dernière position, l'historique et les trajets enregistrés sur cet appareil ?")) { erase(/cam_v1|lastpos|snap_v1|hist|trip|last_route|activity|habits|sv_geo|parked/); say("🧹 Position et historique effacés."); fill(); } };
+      $("dataErasePos").onclick = function () { if (confirm("Effacer la dernière vue de la carte, la dernière position, l'historique et les trajets enregistrés sur cet appareil ?")) { erase(/cam_v1|lastpos|snap_v\d|hist|trip|last_route|activity|habits|sv_geo|parked/); say("🧹 Position et historique effacés."); fill(); } };
       $("dataEraseAll").onclick = function () { if (confirm("Tout effacer sur cet appareil : profil, favoris, notes, historique, cartes hors ligne ? Cette action est définitive.")) eraseEverything(); };
     }
     fill(); if (!d.open) d.showModal();
@@ -49,7 +49,7 @@
   }
   function exportAll() {
     var out = { app: "GPS PMR", exporte: new Date().toISOString(), donnees: {} };
-    ownKeys().forEach(function (k) { if (SECRET.test(k) || /snap_v1/.test(k)) return; var v = localStorage.getItem(k); try { out.donnees[k] = JSON.parse(v); } catch (e) { out.donnees[k] = v; } });
+    ownKeys().forEach(function (k) { if (SECRET.test(k) || /snap_v\d/.test(k)) return; var v = localStorage.getItem(k); try { out.donnees[k] = JSON.parse(v); } catch (e) { out.donnees[k] = v; } });
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" })); a.download = "gps-pmr-export-complet.json";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); say("📤 Export créé (fichier sur votre appareil, rien n'est envoyé).");
   }

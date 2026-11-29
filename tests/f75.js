@@ -21,7 +21,7 @@ const PROPS=['display','position','width','height','margin','padding','color','b
       const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
       await p.goto('http://localhost:'+port+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000}); await p.waitForTimeout(1500);
       await p.click('#settingsBtn').catch(()=>{}); await p.waitForTimeout(400);
-      const v=await p.evaluate(props=>{ const out=[]; for(const e of document.querySelectorAll('body *')){ if(e.closest('.maplibregl-map')||e.tagName==='SCRIPT') continue; const c=getComputedStyle(e); out.push((e.id||e.className&&String(e.className).slice(0,30)||e.tagName)+'|'+props.map(k=>c[k]).join('~')); } return out; },PROPS);
+      const v=await p.evaluate(props=>{ const out=[]; for(const e of document.querySelectorAll('body *')){ if(e.closest('.maplibregl-map')||e.tagName==='SCRIPT'||e.id==='loadPill'||e.id==='diagBox') continue; const c=getComputedStyle(e); out.push((e.id||e.className&&String(e.className).slice(0,30)||e.tagName)+'|'+props.map(k=>c[k]).join('~')); } return out; },PROPS);
       sig.push({v,errs,css:await p.evaluate(()=>document.styleSheets.length)}); await ctx.close();
     }
     const [a,c]=sig; let diff=0, first=null; for(let i=0;i<Math.max(a.v.length,c.v.length);i++) if(a.v[i]!==c.v[i]){ diff++; if(!first) first=[a.v[i],c.v[i]]; }
