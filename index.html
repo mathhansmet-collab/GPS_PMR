@@ -2506,9 +2506,12 @@
       let gone = false, tSnap = 0;
       const drop = () => { if (gone) return; gone = true; if (!snapEl) return; snapEl.classList.add("out"); setTimeout(() => snapEl.remove(), 320); };
       if (snapEl && window.__snap) {
-        map.once("idle", () => setTimeout(drop, 120));
+        // Retrait dès que la vraie carte a dessiné sa vue (style + tuiles prêts), sans attendre « idle » (données encore en route : plusieurs secondes d'image floue)
+        const ready = () => { if (!gone && map.isStyleLoaded() && map.areTilesLoaded()) { map.off("render", ready); setTimeout(drop, 60); } };
+        map.on("render", ready);
+        map.once("idle", () => setTimeout(drop, 60));
         map.on("move", () => { const c = map.getCenter(); if (START_CAM && (Math.abs(c.lng - START_CAM.c[0]) > 1e-5 || Math.abs(c.lat - START_CAM.c[1]) > 1e-5 || Math.abs(map.getZoom() - START_CAM.z) > 0.01 || Math.abs(map.getPitch()) > 1)) drop(); });   // la vue a bougé : l'image ne correspond plus
-        setTimeout(drop, 6000);                    // filet de sécurité (réseau coupé, carte sans fin de chargement)
+        setTimeout(drop, 5000);                    // filet de sécurité : jamais plus de 5 s d image (l image est nette : pleine définition) (réseau coupé, carte sans fin de chargement)
       } else if (snapEl) snapEl.remove();
       if (VIEWER_ID) return;
       const flat = () => Math.abs(map.getPitch()) < 1 && Math.abs(map.getBearing()) < 1;
@@ -2521,12 +2524,19 @@
           saveCam();
           map.once("render", () => {                                     // le tampon WebGL n'est lisible que pendant le rendu
             try {
-              const cv = map.getCanvas(), sc = Math.min(1, 900 / cv.width), t = document.createElement("canvas");
+              const cv = map.getCanvas(), sc = Math.min(1, 2200 / cv.width), t = document.createElement("canvas");   // pleine définition (image nette même sur grand écran)
               t.width = Math.round(cv.width * sc); t.height = Math.round(cv.height * sc);
-              t.getContext("2d").drawImage(cv, 0, 0, t.width, t.height);
-              const img = t.toDataURL("image/jpeg", 0.6), c = map.getCenter();
-              if (img.length > 450000) return;
-              localStorage.setItem("gps_pmr_snap_v1", JSON.stringify({ i: img, w: innerWidth, h: innerHeight, r: window.devicePixelRatio || 1, c: [+c.lng.toFixed(6), +c.lat.toFixed(6)], z: +map.getZoom().toFixed(3), t: Date.now() }));
+              const g = t.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(cv, 0, 0, t.width, t.height);
+              const c = map.getCenter(), meta = { w: innerWidth, h: innerHeight, r: window.devicePixelRatio || 1, c: [+c.lng.toFixed(6), +c.lat.toFixed(6)], z: +map.getZoom().toFixed(3) };
+              // L'encodage JPEG (coûteux) se fait au repos, jamais pendant un geste de l'utilisateur
+              (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => {
+                try {
+                  let img = t.toDataURL("image/jpeg", 0.8);
+                  if (img.length > 900000) img = t.toDataURL("image/jpeg", 0.62);
+                  if (img.length > 1300000) return;
+                  localStorage.setItem("gps_pmr_snap_v1", JSON.stringify({ i: img, ...meta, t: Date.now() }));
+                } catch {}
+              }, { timeout: 3000 });
             } catch {}
           });
           map.triggerRepaint();

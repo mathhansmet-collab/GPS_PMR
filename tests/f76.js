@@ -19,13 +19,16 @@ const STYLE='{"version":8,"sources":{},"layers":[{"id":"bg","type":"background",
   await p.evaluate(()=>map.jumpTo({center:[2.3522,48.8566],zoom:13.5})); await p.waitForTimeout(3500);
   const st=await p.evaluate(()=>({cam:JSON.parse(localStorage.getItem('gps_pmr_cam_v1')),snap:(JSON.parse(localStorage.getItem('gps_pmr_snap_v1'))||{}).i?.length}));
   ok(st.cam&&Math.abs(st.cam.c[0]-2.3522)<1e-3&&st.snap>500,'vue et instantané mémorisés',st);
+  const dim=await p.evaluate(()=>new Promise(res=>{ const s=JSON.parse(localStorage.getItem('gps_pmr_snap_v1')); const im=new Image(); im.onload=()=>res({w:im.naturalWidth,h:im.naturalHeight,cw:map.getCanvas().width,kb:Math.round(s.i.length/1024)}); im.src=s.i; }));
+  ok(dim.w>=Math.min(2200,dim.cw)*0.98,'image mémorisée en pleine définition ('+dim.w+'×'+dim.h+' px pour un canevas de '+dim.cw+', '+dim.kb+' Ko)',dim);
   // rechargement : le placeholder doit être visible dès DOMContentLoaded, la carte naît au bon endroit
   const seen=[]; await p.addInitScript(()=>{ document.addEventListener('DOMContentLoaded',()=>{ const d=document.getElementById('mapSnap'); window.__dcl=d?{cls:d.className,bg:getComputedStyle(d).backgroundImage.slice(0,22),disp:getComputedStyle(d).display}:null; }); });
   await p.reload(); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000});
   const r=await p.evaluate(()=>({dcl:window.__dcl,c:map.getCenter(),z:map.getZoom()}));
   ok(r.dcl&&r.dcl.cls==='on'&&r.dcl.disp==='block'&&/^url\("data:image\/jpeg/.test(r.dcl.bg),'rechargement : image de la carte affichée dès le premier rendu',r.dcl);
   ok(Math.abs(r.c.lng-2.3522)<1e-3&&Math.abs(r.c.lat-48.8566)<1e-3&&Math.abs(r.z-13.5)<0.01,'la carte naît à sa dernière vue (pas à Angers, pas de saut)',r);
-  await p.waitForFunction(()=>!document.getElementById('mapSnap'),null,{timeout:9000}).catch(()=>{});
+  const t0=Date.now(); await p.waitForFunction(()=>!document.getElementById('mapSnap'),null,{timeout:9000}).catch(()=>{}); const gone=Date.now()-t0;
+  ok(gone<1500,'image temporaire retirée dès que la vraie carte est dessinée ('+gone+' ms après la carte prête)',gone);
   ok(await p.evaluate(()=>!document.getElementById('mapSnap')),'placeholder retiré quand la vraie carte est prête');
   // fenêtre de taille différente : pas de placeholder (image décalée)
   await p.setViewportSize({width:1000,height:700}); await p.reload(); await p.waitForFunction(()=>window.map&&map.getStyle());
