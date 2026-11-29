@@ -1,4 +1,4 @@
-// sw.js — GPS PMR (PWA) · v16 (cache applicatif gps-pmr-app-v19)
+// sw.js — GPS PMR (PWA) · v16 (cache applicatif gps-pmr-app-v20)
 // À placer À CÔTÉ de index.html (ex. https://<compte>.github.io/GPS_PMR/sw.js). Servi en HTTPS, portée = son dossier.
 //
 // Stratégies :
@@ -11,7 +11,7 @@
 // Les requêtes POST (Overpass, Valhalla, Supabase écriture) ne passent jamais par le cache ; l'application mémorise
 // elle-même lieux et dernier itinéraire (IndexedDB / localStorage).
 
-const APP_CACHE  = "gps-pmr-app-v19";
+const APP_CACHE  = "gps-pmr-app-v20";
 const TILE_CACHE = "gps-pmr-tiles-v1";
 const DATA_CACHE = "gps-pmr-data-v1";
 const MAX_TILES = 3000;   // = plafond du téléchargement de zone (sinon les premières tuiles d'un pack seraient effacées)
@@ -22,7 +22,7 @@ const NET_TIMEOUT_DATA = 7000;
 // Bibliothèques épinglées, préchargées à l'installation (avatar 3D Three.js + carte MapLibre) : tout fonctionne hors connexion.
 // Deux CDN : si le premier échoue, le second est mémorisé (l'application demande jsDelivr quand unpkg ne répond pas).
 const LIBS = [
-  "https://unpkg.com/three@0.149.0/build/three.min.js", "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
+  // Three.js (avatar 3D) n'est plus préchargé : il est chargé à la demande puis gardé en cache (Cache-First, voir plus bas)
 ];
 const SHELL = ["./", "index.html", "accueil.html", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js", "vendor/maplibre/maplibre-gl.js", "vendor/maplibre/maplibre-gl.css", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 
@@ -110,7 +110,18 @@ self.addEventListener("fetch", event => {
   // 0) Temps réel : on ne touche à rien, la requête part directement sur le réseau
   if (url.origin !== self.location.origin && isRealtime(url)) return;
 
-  // 1) Fichiers de l'application
+  // 1a) Three.js local (chargé seulement si l'avatar 3D est activé) : Cache-First à la première requête
+  if (url.origin === self.location.origin && /\/vendor\/three\//.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(APP_CACHE);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      try { const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res; } catch { return Response.error(); }
+    })());
+    return;
+  }
+
+  // 1) Fichiers de l'application (Network-First : index.html et modules toujours à jour, copie locale si le réseau est lent ou absent)
   if (url.origin === self.location.origin) {
     event.respondWith((async () => {
       try { return await networkFirst(req, APP_CACHE, NET_TIMEOUT_APP, req.mode === "navigate" ? ["index.html", "./"] : []); }
@@ -119,17 +130,14 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // 2) Tuiles : cache d'abord (cache dédié, 2500 max)
+  // 2) Tuiles : Stale-While-Revalidate (cache dédié, 3000 max)
   if (isTile(url)) {
     event.respondWith((async () => {
       const cache = await caches.open(TILE_CACHE);
       const hit = await cache.match(req);
-      if (hit) return hit;
-      try {
-        const res = await fetch(req);
-        if (res.ok) { cache.put(req, res.clone()).then(() => trim(TILE_CACHE, MAX_TILES)); }
-        return res;
-      } catch { return Response.error(); }
+      const refresh = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()).then(() => trim(TILE_CACHE, MAX_TILES)); return res; });
+      if (hit) { refresh.catch(() => {}); return hit; }       // Stale-While-Revalidate : tuile en cache tout de suite, mise à jour en arrière-plan
+      try { return await refresh; } catch { return Response.error(); }
     })());
     return;
   }

@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://api.open-meteo.com" crossorigin />
   <!-- MapLibre embarqué (vendor/maplibre/, copié par prepare-web.mjs) : la carte démarre sans réseau. CDN seulement en dernier recours. -->
   <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
-  <script async src="https://unpkg.com/three@0.149.0/build/three.min.js" onload="window.dispatchEvent(new Event('three-ready'))" onerror="(function(){var s=document.createElement('script');s.async=true;s.src='https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js';s.onload=function(){window.dispatchEvent(new Event('three-ready'))};document.head.appendChild(s)})()"></script>
+  <!-- Three.js (avatar 3D) : chargé à la demande par Navigation3DAvatar (vendor/three/, puis CDN) — plus au démarrage -->
   <script src="vendor/maplibre/maplibre-gl.js"></script>
   <script>if (typeof maplibregl === "undefined") document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');</script>
   <script>if (typeof maplibregl === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');</script>
@@ -1385,7 +1385,60 @@
     .a11yc-saved { margin-top: 6px; font-weight: 700; }
     body.large-mode .a11yc, body.txt-xl .a11yc { font-size: 16.5px; }
     @media (prefers-reduced-motion: no-preference) { .sg-bar u { transition: left .3s ease; } }
-  </style>
+  
+    /* =====  Barre à 3 boutons + panneau « Options d'affichage » (verre sombre accessible)  ===== */
+    .tb-sec { margin: 8px 6px 2px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #cbd5e1; }
+    .tb-sec:first-child { margin-top: 2px; }
+    @media (min-width: 769px) {
+      .toolbar { position: relative; }
+      #settingsBtn { display: inline-flex; }
+      .toolbar button.tb-locate { display: inline-flex; }
+      .tb-menu { display: none; }
+      .toolbar.menu-open .tb-menu {
+        display: flex; flex-direction: column; gap: 4px; position: absolute; top: calc(100% + 10px); right: 0; z-index: 30;
+        width: 290px; max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain;
+      }
+      .toolbar.menu-open .tb-menu button.pill-bar {
+        width: 100%; height: auto; min-height: 48px; padding: 10px 14px; justify-content: flex-start; gap: 12px; font-size: 15px; border-radius: 16px; box-shadow: none;
+      }
+      .toolbar.menu-open .tb-menu button.pill-bar .lbl { display: inline; }
+      .toolbar button.pill-bar.install-btn.show { display: inline-flex; }
+      #settingsBtn[aria-expanded="true"] { border-color: #0a84ff; }
+    }
+    .toolbar.menu-open .tb-menu {
+      background: rgba(15, 23, 42, .86) !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, .14) !important; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); border-radius: 22px; padding: 10px; color: #fff;
+    }
+    .toolbar.menu-open .tb-menu button.pill-bar { color: #fff !important; background: transparent !important; border: 1px solid transparent !important; min-height: 48px; text-align: left; }
+    .toolbar.menu-open .tb-menu button.pill-bar:hover { background: rgba(255, 255, 255, .10) !important; }
+    .toolbar.menu-open .tb-menu button.pill-bar[aria-pressed="true"] { background: rgba(56, 189, 248, .22) !important; border-color: #38bdf8 !important; }
+    .toolbar.menu-open .tb-menu button.pill-bar[aria-pressed="true"]::after { content: "✓"; margin-left: auto; font-weight: 800; color: #7dd3fc; }
+    body.glove-mode .toolbar.menu-open .tb-menu button.pill-bar { min-height: 60px; }
+    /* Focus clavier très marqué : anneau ambre + liseré sombre, lisible sur fond clair comme sombre */
+    body :is(a[href], button, select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"]), input:not(.field-box input)):focus-visible {
+      outline: 3px solid #fbbf24 !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgba(15, 23, 42, .85) !important;
+    }
+    .toolbar button.pill-bar { min-width: 48px; }
+    @supports selector(:has(*)) { body:has(.toolbar.menu-open) #fabLocate { visibility: hidden; } }
+
+    /* =====  Accordéon « Mon profil PMR & Réglages »  ===== */
+    .pmr-acc { border: 1px solid var(--border, rgba(0,0,0,.12)); border-radius: 18px; background: var(--card2, rgba(0,0,0,.03)); }
+    .pmr-acc > summary#pmrAccSummary { min-height: 56px; }
+    .pmr-acc > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; cursor: pointer; border-radius: 18px; }
+    .pmr-acc > summary::-webkit-details-marker { display: none; }
+    .pmr-acc .acc-ico { font-size: 22px; }
+    .pmr-acc .acc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .pmr-acc .acc-txt b { font-size: 15px; }
+    .pmr-acc .acc-txt small { font-size: 12.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pmr-acc .acc-chev { transition: transform .2s; font-size: 18px; }
+    .pmr-acc[open] .acc-chev { transform: rotate(180deg); }
+    .pmr-acc .acc-body { display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 12px; }
+    .pmr-acc .acc-sub { font-weight: 700; margin-top: 4px; }
+    body.glove-mode .pmr-acc > summary { min-height: 60px; }
+    @media (prefers-reduced-motion: reduce) { .pmr-acc .acc-chev { transition: none; } }
+    /* « Y aller » : le bouton principal, large et très visible */
+    #routeBox > .row.between .go { min-height: 56px; min-width: 132px; padding: 10px 26px; font-size: 20px; font-weight: 800; border-radius: 18px; }
+</style>
 </head>
 <body>
   <div id="map" role="region" aria-label="Carte interactive GPS PMR"></div>
@@ -1576,21 +1629,27 @@
 
   <div class="floating-right">
     <div class="toolbar" role="region" aria-label="Outils de la carte">
+      <!-- Barre compacte : 3 boutons (Filtres POI, Ma position, Options d'affichage) ; le reste vit dans le panneau #tbMenu -->
       <button id="layersBtn" class="pill-bar" onclick="toggleLayersPanel()" aria-expanded="false" aria-controls="layerToggles" aria-label="Afficher ou masquer les filtres de la carte" title="Filtres (C)"><span class="ico"><svg viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true" style="vertical-align:-0.15em"><path d="M3 4.5h18l-7 8.2v6.3l-4 2v-8.3z" fill="#007aff" stroke="#007aff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="lbl">Filtres</span></button>
-      <!-- Mobile : « Réglages » regroupe les pilules secondaires (sur PC le menu est transparent : display: contents) -->
-      <button id="settingsBtn" class="pill-bar" onclick="toggleSettingsMenu()" aria-expanded="false" aria-controls="tbMenu" aria-label="Réglages de l'affichage" title="Réglages"><span class="ico">⚙️</span><span class="lbl">Réglages</span></button>
       <button id="recenterBtn" class="pill-bar tb-locate" onclick="recenterOnStart()" aria-label="Recentrer la carte sur ma position actuelle" title="Ma position (G)"><span class="ico">🎯</span><span class="lbl">Ma position</span></button>
-      <div class="tb-menu" id="tbMenu" role="group" aria-label="Réglages">
-        <button id="largeModeBtn" class="pill-bar" onclick="toggleLargeMode()" aria-pressed="false" aria-label="Activer le mode gros boutons et grand texte" title="Grand format (L)"><span class="ico">👁️</span><span class="lbl">Grand format</span></button>
+      <button id="settingsBtn" class="pill-bar" onclick="toggleSettingsMenu()" aria-expanded="false" aria-controls="tbMenu" aria-haspopup="true" aria-label="Options d'affichage" title="Options d'affichage"><span class="ico">⚙️</span><span class="lbl">Options d'affichage</span></button>
+      <div class="tb-menu" id="tbMenu" role="group" aria-label="Options d'affichage">
+        <p class="tb-sec" aria-hidden="true">Ergonomie</p>
         <button id="gloveBtn" class="pill-bar" onclick="gloveToggle()" aria-pressed="false" aria-label="Mode gants ou mitaines" title="Mode gants / mitaines"><span class="ico">🧤</span><span class="lbl">Gants</span></button>
-        <button id="comfortBtn" class="pill-bar" onclick="openComfort()" aria-label="Confort et accessibilité : texte, contraste, une main, mode simple" title="Confort & accessibilité"><span class="ico">🧩</span><span class="lbl">Confort</span></button>
-        <button id="helpBtn" class="pill-bar" onclick="openTuto()" aria-label="Aide : comment utiliser l'application" title="Aide / tutoriel"><span class="ico">❓</span><span class="lbl">Aide</span></button>
+        <button id="largeModeBtn" class="pill-bar" onclick="toggleLargeMode()" aria-pressed="false" aria-label="Activer le mode gros boutons et grand texte" title="Grand format (L)"><span class="ico">👁️</span><span class="lbl">Grand format</span></button>
+        <button id="hcBtn" class="pill-bar" onclick="hcToggle()" aria-pressed="false" aria-label="Contraste élevé" title="Contraste élevé"><span class="ico">🌗</span><span class="lbl">Contraste élevé</span></button>
+        <button id="comfortBtn" class="pill-bar" onclick="openComfort()" aria-label="Confort et accessibilité : texte, contraste, une main, mode simple" title="Confort & accessibilité"><span class="ico">🧩</span><span class="lbl">Confort visuel</span></button>
+        <button id="av3dBtn" class="pill-bar" onclick="av3dToggle()" aria-pressed="true" aria-label="Avatar 3D pendant le guidage" title="Avatar 3D"><span class="ico">🧍</span><span class="lbl">Avatar 3D</span></button>
+        <p class="tb-sec" aria-hidden="true">Affichage</p>
         <button id="darkModeBtn" class="pill-bar" onclick="toggleDarkMode()" aria-pressed="false" aria-label="Basculer entre mode jour et mode nuit" title="Jour / Nuit (N)"><span class="ico">🌓</span><span class="lbl">Jour / Nuit</span></button>
         <button id="ecoBtn" class="pill-bar" onclick="toggleEcoGlass()" aria-pressed="false" aria-label="Mode éco-batterie : verre sombre sans flou" title="Éco-batterie (verre OLED sans flou)"><span class="ico">🔋</span><span class="lbl">Éco</span></button>
+        <button id="mapContrastBtn" class="pill-bar" onclick="mapContrastToggle()" aria-pressed="true" aria-label="Fond de carte haute lisibilité" title="Fond de carte haute lisibilité (parcs, eau, trottoirs, bâtiments, noms de rues)"><span class="ico">🗺️</span><span class="lbl">Fond de carte contrasté</span></button>
         <button class="pill-bar" onclick="refreshCurrentZone(true)" aria-label="Actualiser les lieux de cette zone" title="Actualiser la zone (R)"><span class="ico">🔄</span><span class="lbl">Cette zone</span></button>
+        <p class="tb-sec" aria-hidden="true">Application</p>
         <button id="installBtn" class="pill-bar install-btn" onclick="installApp()" aria-label="Installer l'application sur cet appareil" title="Installer l'application"><span class="ico">📲</span><span class="lbl">Installer</span></button>
         <button id="watchAlertBtn2" class="pill-bar mobile-only" onclick="toggleWatchAlerts()" aria-pressed="false" aria-label="Alertes montre : relayer le guidage par notifications" title="Alertes montre"><span class="ico">⌚</span><span class="lbl">Alertes montre</span></button>
-        <button class="pill-bar" onclick="openHelp()" aria-label="Aide et raccourcis clavier" title="Raccourcis (?)"><span class="ico">⌨️</span><span class="lbl">Aide</span></button>
+        <button id="helpBtn" class="pill-bar" onclick="openTuto()" aria-label="Aide : comment utiliser l'application" title="Aide / tutoriel"><span class="ico">❓</span><span class="lbl">Aide</span></button>
+        <button class="pill-bar" onclick="openHelp()" aria-label="Aide et raccourcis clavier" title="Raccourcis (?)"><span class="ico">⌨️</span><span class="lbl">Raccourcis clavier</span></button>
       </div>
     </div>
 
@@ -1993,6 +2052,10 @@
         </div>
 
         <div id="panelWheelchair" style="display:flex; flex-direction:column; gap:8px;">
+          <!-- Réglages avancés repliés : le départ, la destination, le mode et « Y aller » restent au premier plan -->
+          <details id="pmrProfileAcc" class="pmr-acc">
+            <summary id="pmrAccSummary"><span class="acc-ico" aria-hidden="true">♿</span><span class="acc-txt"><b>Mon profil PMR &amp; Réglages</b><small id="pmrAccSum">Type de fauteuil, largeur, fatigue, alertes montre</small></span><span class="acc-chev" aria-hidden="true">▾</span></summary>
+            <div class="acc-body">
           <div class="segmented">
             <button id="btnManual" class="active" onclick="setProfile('manual')">♿ Manuel (≤ 5%)</button>
             <button id="btnElectric" onclick="setProfile('electric')">⚡ Électrique (Abaissés)</button>
@@ -2012,9 +2075,9 @@
           <button id="watchAlertBtn" class="pmr-toggle" type="button" role="switch" aria-checked="false" onclick="toggleWatchAlerts()">
             <span class="pmr-ico" aria-hidden="true">⌚</span><span class="pmr-txt">Alertes Montre (Notifications)<small id="watchAlertHint">Guidage relayé sur Apple Watch / Wear OS</small></span><span class="pmr-sw" aria-hidden="true"><i></i></span>
           </button>
-          <details class="card" style="padding:8px 10px;">
-            <summary class="sub" style="cursor:pointer; font-weight:700;">⚙️ Mon fauteuil (réglages)</summary>
-            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+          <div class="acc-sub sub">⚙️ Mon fauteuil (réglages)</div>
+          <div class="acc-fields" style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; flex-direction:column; gap:8px;">
               <label class="pmr-check"><input id="wcAvoidCobbles" type="checkbox" onchange="setAvoidCobbles(this.checked)" /><span><b>Éviter pavés et revêtements irréguliers</b><small id="cobbleHint">Le calcul d'itinéraire pénalise au maximum les sols dégradés.</small></span></label>
               <label class="wc-field sub">Largeur du fauteuil (cm)
                 <input id="wcWidth" type="number" min="40" max="120" inputmode="numeric" placeholder="70" /></label>
@@ -2027,6 +2090,8 @@
                 <button onclick="resetWheelchairSettings()">Par défaut</button>
               </div>
               <div class="sub">La pente et la bordure règlent le calcul d'itinéraire. La largeur et la bordure servent aussi à signaler, sur le trajet, les passages étroits et les bordures trop hautes.</div>
+            </div>
+          </div>
             </div>
           </details>
         </div>
@@ -2840,15 +2905,18 @@
       if (!map.loaded() || document.hidden) return;
       if (psOn) { const t = Date.now(); if (t - psFc < 1500) return; psFc = t; durationMs = 1500; }      // économie : la caméra se met à jour 1 fois par 1,5 s
       if (av3("uses3D")) {      // avatar 3D : le décalage vers le bas est porté par le padding (posé par enableFollowCamera)
-        map.easeTo({ center: [lon, lat], bearing: heading, pitch: 58, duration: durationMs, easing: t => t, essential: true });
+        map.easeTo({ center: [lon, lat], bearing: heading, pitch: 52, duration: durationMs, easing: t => t, essential: true });
         return;
       }
       map.easeTo({
-        center: [lon, lat], bearing: heading, pitch: 55,
+        center: [lon, lat], bearing: heading, pitch: 52,
         offset: [0, Math.round(window.innerHeight * 0.2)],
         duration: durationMs, easing: t => t, essential: true
       });
     }
+
+    // Three.js est chargé à la demande : quand l'avatar 3D devient réellement actif, on recale la caméra (padding au lieu du décalage 2D)
+    window.addEventListener("three-ready", () => { setTimeout(() => { try { if (isNavigating && autoFollowCamera && av3("uses3D")) map.setPadding({ top: Math.round(window.innerHeight * 0.3), bottom: 0, left: 0, right: 0 }); } catch {} }, 300); });
 
     function enableFollowCamera() {
       autoFollowCamera = true;
@@ -2857,12 +2925,12 @@
       const pos = currentPosition();
       if (pos && av3("uses3D")) {
         map.easeTo({
-          center: [pos.lon, pos.lat], zoom: 17.5, pitch: 58, bearing: meState.heading,
+          center: [pos.lon, pos.lat], zoom: 17.5, pitch: 52, bearing: meState.heading,
           padding: { top: Math.round(window.innerHeight * 0.3), bottom: 0, left: 0, right: 0 }, duration: 500, essential: true
         });
       } else if (pos) {
         map.easeTo({
-          center: [pos.lon, pos.lat], zoom: 17.8, pitch: 55, bearing: meState.heading,
+          center: [pos.lon, pos.lat], zoom: 17.5, pitch: 52, bearing: meState.heading,
           offset: [0, Math.round(window.innerHeight * 0.2)], duration: 500, essential: true
         });
       }
@@ -3246,6 +3314,24 @@
       finally { route.rcBusy = false; try { rcRefreshList(route); } catch {} }
     }
 
+    // ===== Bâtiments 3D translucides (fill-extrusion) dès le zoom 15 — caméra à plat en exploration, inclinée en guidage =====
+    function mapBuildings3D() {
+      try {
+        if (typeof map === "undefined" || !map || !map.isStyleLoaded || !map.isStyleLoaded() || map.getLayer("bld-3d")) return;
+        if (document.body.classList.contains("saver") || document.body.classList.contains("eco-glass-mode")) return;     // économie de batterie : pas d'extrusion
+        const layers = (map.getStyle() || {}).layers || [], b = layers.find(l => l["source-layer"] === "building" && l.source);
+        if (!b) return;
+        const firstSymbol = (layers.find(l => l.type === "symbol") || {}).id;
+        map.addLayer({
+          id: "bld-3d", type: "fill-extrusion", source: b.source, "source-layer": "building", minzoom: 15,
+          paint: {
+            "fill-extrusion-color": "#cbd5e1", "fill-extrusion-opacity": 0.55,
+            "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 15, 0, 16, ["coalesce", ["get", "render_height"], ["get", "height"], 8]],
+            "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 15, 0, 16, ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0]]
+          }
+        }, firstSymbol);
+      } catch (e) { console.warn("bld-3d", e && e.message); }
+    }
     // ===== NAV-PLUS : repères, côté d'arrivée, jauge de pente, obstacle en 1 clic, fiche d'accessibilité (nav-plus.js) =====
     const NPX = () => (typeof NavPlus !== "undefined" ? NavPlus : null);
     async function npOverpass(q) {
@@ -3392,7 +3478,7 @@
         map.addLayer({ id: "np-obs-layer", type: "symbol", source: "np-obs", layout: { "icon-image": "np-alert", "icon-size": 0.9, "icon-allow-overlap": true, "icon-ignore-placement": true } });
       } catch (e) { console.warn("np-obs", e && e.message); }
     }
-    { const _base = renderMapSourcesAndLayersNow; renderMapSourcesAndLayersNow = function () { try { _base(); } finally { try { npDrawObstacles(); } catch (e) { console.warn("np-obs", e && e.message); } } }; }
+    { const _base = renderMapSourcesAndLayersNow; renderMapSourcesAndLayersNow = function () { try { _base(); } finally { try { npDrawObstacles(); } catch (e) { console.warn("np-obs", e && e.message); } try { mapBuildings3D(); } catch {} } }; }
     // ---- Export / effacement ----
     function npExport() {
       const np = NPX(); if (!np) return;
@@ -6570,7 +6656,8 @@
         id: p.id ?? "", cat: p.cat ?? "", name: p.name ?? "", address: p.address || "", lat: p.lat, lon: p.lon,
         access: p.access ?? "", accessLabel: p.accessLabel ?? "", details: p.details || "",
         isAcceslibre: !!p.isAcceslibre, isCommunityVerified: !!p.isCommunityVerified, webUrl: p.webUrl || "",
-        featuresJSON: JSON.stringify(p.features || []), hours: p.hours || "", alJSON: JSON.stringify(p.al || {}), color, strokeColor
+        featuresJSON: JSON.stringify(p.features || []), hours: p.hours || "", alJSON: JSON.stringify(p.al || {}), color, strokeColor,
+        icon: poiIconSafe(p.cat, p.access)
       };
     }
 
@@ -6638,12 +6725,28 @@
       if (_srcSig[id] === sig) return;
       s.setData(build()); _srcSig[id] = sig;
     }
+    // Couche d'icônes sémantiques (symbol) posée sur une source existante ; le cercle d'origine reste comme zone de toucher invisible.
+    // Sans canvas (ICONS = false) on garde les cercles colorés d'origine : aucune régression possible.
+    function addPoiIconLayer(id, source, filter, iconExpr, visible, minzoom, hitId, hitRadius) {
+      if (map.getLayer(id)) return;
+      try {
+        const def = { id, type: "symbol", source, layout: { ...MapEngine.POI_ICON_LAYOUT, "icon-image": iconExpr, visibility: visible ? "visible" : "none" } };
+        if (filter) def.filter = filter; if (minzoom) def.minzoom = minzoom;
+        map.addLayer(def);
+        if (hitId && map.getLayer(hitId)) {
+          map.setPaintProperty(hitId, "circle-opacity", 0); map.setPaintProperty(hitId, "circle-stroke-opacity", 0); map.setPaintProperty(hitId, "circle-radius", hitRadius);
+        }
+      } catch (e) { console.warn("icônes POI :", e && e.message); }
+    }
+    const poiIconSafe = (cat, access) => { try { return MapEngine.poiIconName(cat, access); } catch { return "poi-generic-unknown"; } };
+    const stopIconExpr = kind => ["match", ["to-string", ["get", "accessible"]], "true", "poi-" + kind + "-yes", "false", "poi-" + kind + "-no", "poi-" + kind + "-unknown"];
     function renderMapSourcesAndLayersNow() {
       if (!map.isStyleLoaded()) {                       // style/tuiles en cours de chargement : on réessaie au lieu d'abandonner la mise à jour
         if (!_rmslRetry) _rmslRetry = setTimeout(() => { _rmslRetry = 0; renderMapSourcesAndLayersNow(); }, 250);
         return;
       }
 
+      const ICONS = (() => { try { return !!MapEngine.registerPoiIcons(map); } catch { return false; } })();   // images (re)enregistrées à chaque rendu : un changement de style les efface
       if (!map.getSource("bus-lines")) {
         map.addSource("bus-lines", { type: "geojson", data: getFilteredBusLinesGeo() });
         map.addLayer({
@@ -6662,6 +6765,7 @@
           layout: { visibility: visibleLayers.bus ? "visible" : "none" },
           paint: { "circle-color": "#ff9500", "circle-radius": 5.5, "circle-stroke-width": 1.8, "circle-stroke-color": "#ffffff" }
         });
+        if (ICONS) addPoiIconLayer("bus-stops-icons", "bus-stops", null, stopIconExpr("bus"), visibleLayers.bus, 14, "bus-stops-layer", 16);
       } else {
         setSrcIfChanged("bus-stops", busLineFilter + "|" + refId(busStops), getFilteredBusStopsGeo);
       }
@@ -6692,6 +6796,7 @@
           layout: { visibility: visibleLayers.tram ? "visible" : "none" },
           paint: { "circle-color": "#5856d6", "circle-radius": 6.5, "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" }
         });
+        if (ICONS) addPoiIconLayer("tram-stops-icons", "tram-stops", null, stopIconExpr("tram"), visibleLayers.tram, 0, "tram-stops-layer", 17);
       }
 
       const parkingGeoJSON = (map.getSource("parkings") && _srcSig["parkings"] === refId(allPlaces) + "|" + allPlaces.length) ? null : {
@@ -6719,6 +6824,7 @@
           layout: { visibility: visibleLayers.parking ? "visible" : "none" },
           paint: { "circle-color": "#007aff", "circle-radius": 7, "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" }
         });
+        if (ICONS) addPoiIconLayer("parkings-icons", "parkings", ["!", ["has", "point_count"]], ["get", "icon"], visibleLayers.parking, 0, "parkings-unclustered", 17);
       }
 
       const poisGeoJSON = {
@@ -6762,6 +6868,7 @@
             "circle-stroke-color": ["get", "strokeColor"]
           }
         });
+        if (ICONS) addPoiIconLayer("pois-icons", "pois", ["!", ["has", "point_count"]], ["get", "icon"], true, 0, "pois-layer", 17);
       }
 
       const combinedWorks = [
@@ -6797,6 +6904,8 @@
       if (currentRoute && !map.getSource("route")) {
         map.addSource("route", { type: "geojson", data: currentRoute.geojson });
         const LJ = { "line-cap": "round", "line-join": "round" };
+        map.addLayer({ id: "route-halo", type: "line", source: "route", layout: LJ,          // halo extérieur lumineux (double bordure : halo + liseré sombre + ligne centrale)
+          paint: { "line-color": "#7dd3fc", "line-opacity": 0.38, "line-blur": 3, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 10, 14, 16, 19, 26] } });
         map.addLayer({ id: "route-casing", type: "line", source: "route", layout: LJ,
           paint: { "line-color": "#0b2a4a", "line-opacity": 0.95, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 8, 19, 12] } });
         map.addLayer({ id: "route-line", type: "line", source: "route", layout: LJ,
@@ -6984,11 +7093,13 @@
       if (layerKey === "tram") {
         if (map.getLayer("tram-lines")) map.setLayoutProperty("tram-lines", "visibility", vis);
         if (map.getLayer("tram-stops-layer")) map.setLayoutProperty("tram-stops-layer", "visibility", vis);
+        if (map.getLayer("tram-stops-icons")) map.setLayoutProperty("tram-stops-icons", "visibility", vis);
       }
       if (layerKey === "bus") {
         if (visibleLayers.bus) loadOsmLines("bus", currentZoneCenter.lat, currentZoneCenter.lon);
         if (map.getLayer("bus-lines-layer")) map.setLayoutProperty("bus-lines-layer", "visibility", vis);
         if (map.getLayer("bus-stops-layer")) map.setLayoutProperty("bus-stops-layer", "visibility", vis);
+        if (map.getLayer("bus-stops-icons")) map.setLayoutProperty("bus-stops-icons", "visibility", vis);
       }
       if (layerKey === "rt") {
         if (map.getLayer("rt-vehicles-layer")) map.setLayoutProperty("rt-vehicles-layer", "visibility", vis);
@@ -6997,7 +7108,7 @@
       if (layerKey === "works" && map.getLayer("works-layer")) map.setLayoutProperty("works-layer", "visibility", vis);
       if (layerKey === "mmnet" && MM.ok) { try { MapEngine.setNetworkVisible(map, mmNetVisible()); } catch {} const ni = gid("mmNetInfo"); if (ni) ni.style.display = visibleLayers.mmnet && MM.net ? "block" : "none"; }
       if (layerKey === "parking") {
-        ["parkings-clusters", "parkings-cluster-count", "parkings-unclustered"].forEach(id => {
+        ["parkings-clusters", "parkings-cluster-count", "parkings-unclustered", "parkings-icons"].forEach(id => {
           if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
         });
       }
@@ -7919,20 +8030,24 @@
       const h = document.getElementById("sheetHandle");
       const sb = document.querySelector(".sidebar");
       let startY = 0, startH = 0, lastY = 0, dragging = false;
+      const track = []; const trk = y => { const t = performance.now(); track.push([t, y]); while (track.length > 1 && t - track[0][0] > 120) track.shift(); };
+      // vitesse du geste (px/ms, > 0 = vers le haut) → « flick » : on saute au cran suivant même sur un petit déplacement
+      const flick = () => { if (track.length < 2) return 0; const a = track[0], b = track[track.length - 1], dt = b[0] - a[0]; return (a[1] - b[1]) / Math.max(dt, 16); };
+      window.__sheetFlick = flick;
       h.addEventListener("pointerdown", e => {
-        dragging = true; startY = lastY = e.clientY; startH = sb.getBoundingClientRect().height;
+        dragging = true; startY = lastY = e.clientY; startH = sb.getBoundingClientRect().height; track.length = 0; trk(e.clientY);
         document.body.classList.add("sheet-drag"); h.setPointerCapture(e.pointerId);
       });
       h.addEventListener("pointermove", e => {
         if (!dragging) return;
-        lastY = e.clientY; setSheet(startH + (startY - e.clientY), false);
+        lastY = e.clientY; trk(e.clientY); setSheet(startH + (startY - e.clientY), false);
       });
       const end = e => {
         if (!dragging) return; dragging = false;
         document.body.classList.remove("sheet-drag");
         const cur = sb.getBoundingClientRect().height;
         if (Math.abs(startY - lastY) < 6) { snapSheet(Math.abs(cur - sheetSnaps()[1]) < 20 ? 2 : 1); return; }
-        snapSheet(nearestSnap(cur, 0));
+        const v = flick(); snapSheet(nearestSnap(cur, Math.abs(v) > 0.25 ? -v * 100 : 0));
         setTimeout(() => map.resize(), 260);
       };
       h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
@@ -7940,11 +8055,43 @@
       const hd = document.getElementById("sheetHeader");
       if (hd) {
         let hy = 0, hh = 0, hl = 0, hdrag = false;
-        hd.addEventListener("pointerdown", e => { if (!isMobileLayout() || e.target.closest("button, a, input, select")) return; hdrag = true; hy = hl = e.clientY; hh = sb.getBoundingClientRect().height; document.body.classList.add("sheet-drag"); hd.setPointerCapture(e.pointerId); });
-        hd.addEventListener("pointermove", e => { if (!hdrag) return; hl = e.clientY; setSheet(hh + (hy - e.clientY), false); });
-        const hend = () => { if (!hdrag) return; hdrag = false; document.body.classList.remove("sheet-drag"); const cur = sb.getBoundingClientRect().height; snapSheet(nearestSnap(cur, Math.abs(hy - hl) < 6 ? 0 : 0)); setTimeout(() => map.resize(), 260); };
+        hd.addEventListener("pointerdown", e => { if (!isMobileLayout() || e.target.closest("button, a, input, select")) return; hdrag = true; hy = hl = e.clientY; hh = sb.getBoundingClientRect().height; track.length = 0; trk(e.clientY); document.body.classList.add("sheet-drag"); hd.setPointerCapture(e.pointerId); });
+        hd.addEventListener("pointermove", e => { if (!hdrag) return; hl = e.clientY; trk(e.clientY); setSheet(hh + (hy - e.clientY), false); });
+        const hend = () => { if (!hdrag) return; hdrag = false; document.body.classList.remove("sheet-drag"); const cur = sb.getBoundingClientRect().height; const hv = flick(); snapSheet(nearestSnap(cur, Math.abs(hv) > 0.25 ? -hv * 100 : 0)); setTimeout(() => map.resize(), 260); };
         hd.addEventListener("pointerup", hend); hd.addEventListener("pointercancel", hend);
       }
+      // Glissé depuis le contenu : au cran réduit/moyen, tirer vers le haut agrandit le tiroir ; en haut de liste, tirer vers le bas le réduit.
+      // Les gestes horizontaux (carrousels de filtres), les champs de saisie et les curseurs ne sont jamais confisqués.
+      sb.querySelectorAll(".scroll-area").forEach(area => {
+        let y0 = 0, x0 = 0, h0 = 0, top0 = 0, mode = null;
+        area.addEventListener("touchstart", e => {
+          mode = null; if (!isMobileLayout() || e.touches.length !== 1) return;
+          if (e.target.closest("select, textarea, [type=range], .sheet-handle")) return;
+          y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; h0 = sb.getBoundingClientRect().height; top0 = area.scrollTop; track.length = 0; trk(y0); mode = "wait";
+        }, { passive: true });
+        area.addEventListener("touchmove", e => {
+          if (!mode) return;
+          const y = e.touches[0].clientY, dy = y - y0, dx = e.touches[0].clientX - x0, s = sheetSnaps();
+          if (mode === "wait") {
+            if (Math.abs(dy) < 8 || Math.abs(dx) > Math.abs(dy)) { if (Math.abs(dx) > 12) mode = null; return; }
+            const up = dy < 0;
+            if (up && h0 < s[2] - 8) mode = "drag";                       // pas encore agrandi : le geste vers le haut agrandit
+            else if (!up && top0 <= 0 && area.scrollTop <= 0 && h0 > s[0] + 8) mode = "drag";   // en haut de liste : le geste vers le bas réduit
+            else { mode = null; return; }
+            document.body.classList.add("sheet-drag");
+          }
+          if (mode === "drag") { if (e.cancelable) e.preventDefault(); trk(y); setSheet(h0 - dy, false); }
+        }, { passive: false });
+        const end = () => {
+          if (mode === "drag") {
+            document.body.classList.remove("sheet-drag");
+            const v = flick(), cur = sb.getBoundingClientRect().height;
+            snapSheet(nearestSnap(cur, Math.abs(v) > 0.25 ? -v * 100 : 0)); setTimeout(() => map.resize(), 260);
+          }
+          mode = null;
+        };
+        area.addEventListener("touchend", end); area.addEventListener("touchcancel", end);
+      });
       h.addEventListener("keydown", e => {
         const cur = sb.getBoundingClientRect().height, s = sheetSnaps();
         const idx = s.reduce((b, v, i) => Math.abs(v - cur) < Math.abs(s[b] - cur) ? i : b, 0);
@@ -9353,7 +9500,7 @@
     map.on("click", e => {
       const lay = ["tram-lines", "bus-lines-layer"].filter(id => map.getLayer(id));
       if (!lay.length) return;
-      const blockers = ["pois-layer", "pois-clusters", "parkings-unclustered", "parkings-clusters", "tram-stops-layer", "bus-stops-layer", "works-layer", "rt-vehicles-layer", "pmr-points-layer", "pmr-ways-layer"].filter(id => map.getLayer(id));
+      const blockers = ["pois-layer", "pois-icons", "parkings-icons", "tram-stops-icons", "bus-stops-icons", "pois-clusters", "parkings-unclustered", "parkings-clusters", "tram-stops-layer", "bus-stops-layer", "works-layer", "rt-vehicles-layer", "pmr-points-layer", "pmr-ways-layer"].filter(id => map.getLayer(id));
       const r = 7, bbox = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
       if (blockers.length && map.queryRenderedFeatures(bbox, { layers: blockers }).length) return;
       const f = map.queryRenderedFeatures(bbox, { layers: lay })[0];
@@ -11549,6 +11696,13 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
           layout: { visibility: vis },
           paint: { "circle-color": this.colorExpr(p), "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 4 * k, 19, 9 * k], "circle-stroke-color": p.stroke, "circle-stroke-width": 2 * k, "circle-opacity": ["case", ["==", ["get", "known"], true], 1, 0.55] }
         }, before);
+        try {   // passages protégés : icône « zébra » avec anneau de statut (ok / vigilance / bloqué)
+          if (MapEngine.registerPoiIcons(map) && !map.getLayer("pmr-icons")) map.addLayer({
+            id: "pmr-icons", type: "symbol", source: "pmr-live-data", minzoom: 16,
+            filter: ["all", ["==", ["geometry-type"], "Point"], ["!", ["has", "point_count"]], ["==", ["get", "kind"], "crossing"]],
+            layout: { ...MapEngine.POI_ICON_LAYOUT, visibility: vis, "icon-image": ["match", ["get", "status"], "ok", "poi-crossing-yes", "warning", "poi-crossing-limited", "blocked", "poi-crossing-no", "poi-crossing-unknown"] }
+          }, before);
+        } catch (e) { console.warn("icônes passages :", e && e.message); }
         try {
         if (!map.getLayer("pmr-clusters")) map.addLayer({ id: "pmr-clusters", type: "circle", source: "pmr-live-data", filter: ["has", "point_count"], minzoom: 12, layout: { visibility: vis }, paint: { "circle-color": "rgba(30,64,175,0.85)", "circle-radius": ["step", ["get", "point_count"], 13, 20, 17, 80, 22], "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" } }, before);
         if (!map.getLayer("pmr-cluster-count")) map.addLayer({ id: "pmr-cluster-count", type: "symbol", source: "pmr-live-data", filter: ["has", "point_count"], minzoom: 12, layout: { visibility: vis, "text-field": "{point_count_abbreviated}", "text-size": 11, "text-allow-overlap": true, ...clusterTextFont() }, paint: { "text-color": "#fff" } });
@@ -11585,7 +11739,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       setEnabled(on) {
         this.enabled = !!on;
         try { localStorage.setItem("gps_pmr_live_layer", on ? "1" : "0"); } catch {}
-        ["pmr-ways-layer", "pmr-points-layer", "pmr-clusters", "pmr-cluster-count"].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
+        ["pmr-ways-layer", "pmr-points-layer", "pmr-icons", "pmr-clusters", "pmr-cluster-count"].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
         if (on) PmrDataUpdater.loadView().catch(() => {});
       }
     };
@@ -12105,6 +12259,21 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         return false;
       }
       function threeReady() { return typeof window.THREE === "object" && window.THREE && !!window.THREE.WebGLRenderer; }
+      // Chargement paresseux de Three.js : copie locale embarquée d'abord (hors ligne), puis unpkg, puis jsDelivr. Une seule tentative par source.
+      let threeLoading = null;
+      function loadThree() {
+        if (threeReady()) return Promise.resolve(true);
+        if (threeLoading) return threeLoading;
+        const SRC = ["vendor/three/three.min.js", "https://unpkg.com/three@0.149.0/build/three.min.js", "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"];
+        threeLoading = (async () => {
+          for (const src of SRC) {
+            const ok = await new Promise(res => { const el = document.createElement("script"); el.async = true; el.src = src; el.onload = () => res(threeReady()); el.onerror = () => { try { el.remove(); } catch {} res(false); }; document.head.appendChild(el); });
+            if (ok) { try { window.dispatchEvent(new Event("three-ready")); } catch {} return true; }
+          }
+          return false;
+        })();
+        return threeLoading;
+      }
       function use3D() { return S.want && !S.lost && threeReady() && hasGL2() && !ecoLow(); }
 
       // ---------- Ressources partagées (matériaux, textures) : créées une fois, libérées à l'arrêt ----------
@@ -12331,6 +12500,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       }
       function start(map) {
         S.map = map || S.map; S.want = true; sync();
+        if (!threeReady() && !ecoLow() && hasGL2()) loadThree();          // chargé seulement si la vue 3D peut réellement s'afficher
         if (!threeReady() && !S.waiting) { S.waiting = true; window.addEventListener("three-ready", () => { S.waiting = false; sync(); }, { once: true }); }
       }
       function stop() { S.want = false; removeLayer(); document.body.classList.remove("av3d-on"); sync(); }
@@ -12374,6 +12544,41 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       a11y.one = gid("cfOne").checked; a11y.hand = gid("cfHand").value === "l" ? "l" : "r"; a11y.simple = gid("cfSimple").checked;
       a11ySave(); a11yApply();
     }
+    // ---------- Panneau « Options d'affichage » : contraste élevé et avatar 3D en un geste ----------
+    function hcToggle() { try { a11y.hc = !a11y.hc; a11ySave(); a11yApply(); optionsSync(); } catch (e) { console.warn("hc", e); } }
+    function av3dToggle() {
+      let on = true; try { on = localStorage.getItem("gps_pmr_avatar3d") !== "off"; } catch {}
+      try { localStorage.setItem("gps_pmr_avatar3d", on ? "off" : "on"); } catch {}
+      try { if (isNavigating) { av3("stop"); av3("start", map); } } catch {}
+      optionsSync();
+    }
+    function optionsSync() {
+      const set = (id, v) => { const e = document.getElementById(id); if (e) e.setAttribute("aria-pressed", String(!!v)); };
+      try { set("hcBtn", a11y.hc); } catch {}
+      try { set("av3dBtn", localStorage.getItem("gps_pmr_avatar3d") !== "off"); } catch { set("av3dBtn", true); }
+      try { set("mapContrastBtn", MC.on); } catch {}
+    }
+    setTimeout(optionsSync, 600);
+    (function () { const b = document.getElementById("settingsBtn"); if (b) b.addEventListener("click", () => setTimeout(optionsSync, 0)); })();
+    // ---------- Accordéon « Mon profil PMR & Réglages » : résumé en direct + état mémorisé ----------
+    function pmrAccUpdate() {
+      const el = document.getElementById("pmrAccSum"); if (!el) return;
+      const q = id => document.getElementById(id), parts = [];
+      const el_ = q("btnElectric") && q("btnElectric").classList.contains("active");
+      parts.push(el_ ? "Électrique" : "Manuel");
+      const en = document.querySelector("#energyRow [data-e].active, #energyRow [data-e][aria-checked='true']");
+      if (en) parts.push(en.textContent.replace(/^[^\p{L}]+/u, "").trim());
+      const w = q("wcWidth") && q("wcWidth").value; if (w) parts.push(w + " cm");
+      try { if (window.watchAlerts && watchAlerts.on) parts.push("montre ⌚"); } catch {}
+      el.textContent = parts.join(" • ");
+    }
+    (function () {
+      const acc = document.getElementById("pmrProfileAcc"); if (!acc) return;
+      try { if (localStorage.getItem("gps_pmr_acc_open") === "1") acc.open = true; } catch {}
+      acc.addEventListener("toggle", () => { try { localStorage.setItem("gps_pmr_acc_open", acc.open ? "1" : "0"); } catch {} pmrAccUpdate(); });
+      ["click", "change", "input"].forEach(ev => acc.addEventListener(ev, () => setTimeout(pmrAccUpdate, 60)));
+      setTimeout(pmrAccUpdate, 700); setTimeout(pmrAccUpdate, 2500);
+    })();
     function openComfort() { a11yApply(); try { prefs2Sync(); } catch {} const d = gid("comfortDlg"); if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", ""); }
     function closeComfort() { const d = gid("comfortDlg"); if (d.open) d.close(); }
     function comfortDownloadCity() { closeComfort(); const c = gid("packCard"); if (c) c.open = true; const s = gid("packSize"); if (s) s.value = "city"; packDownload(); }
@@ -12907,6 +13112,70 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         map.addLayer({ id: "bumpy-layer", type: "line", source: "bumpy-src", layout: { "line-cap": "butt" }, paint: { "line-color": "#f97316", "line-width": 5, "line-dasharray": [1.5, 1.5], "line-opacity": 0.9 } });
       } catch {}
     }
+    // ---------- Fond de carte haute lisibilité : parcs, eau, trottoirs/chemins, bâtiments et noms plus contrastés (sans saturer) ----------
+    // Réglage par identifiants de couches du style Carto « positron » ; les motifs génériques couvrent aussi les styles OpenMapTiles (OpenFreeMap…).
+    // Les valeurs d'origine sont mémorisées pour pouvoir revenir au rendu standard d'un geste.
+    const MC = { orig: new Map(), on: true };
+    try { MC.on = localStorage.getItem("gps_pmr_map_contrast") !== "off"; } catch {}
+    function mcRules(l) {
+      const id = l.id, t = l.type, sl = l["source-layer"] || "", out = [];
+      const P = (prop, val) => out.push([prop, val]);
+      if (t === "fill") {
+        if (/^(landcover|park_|park$|landuse$|landuse_(park|wood|grass|nature|forest|cemetery|pitch|garden))|^landcover_(grass|wood|forest)/.test(id)) P("fill-color", "rgba(186,222,178,0.62)");     // parcs, bois, pelouses
+        else if (id === "water" || (sl === "water" && !/shadow/.test(id))) P("fill-color", "#a6d1ea");                                                 // plans d'eau
+        else if (id === "building") { P("fill-color", "#d0d4da"); }
+        else if (id === "building-top") { P("fill-color", "#e1e4e8"); }
+      } else if (t === "line") {
+        if (/^waterway/.test(id)) { P("line-color", "#86bfe0"); }
+        else if (/(^|_)case/.test(id) && /^(road|bridge|tunnel)_/.test(id)) { P("line-color", "#c4cad1"); }          // liseré des routes : sépare chaussée et trottoir
+        else if (/^(road|bridge|tunnel)_path|(^|_)(footway|pedestrian|cycleway|steps|sidewalk|crossing)/.test(id)) {   // trottoirs, cheminements, passages
+          P("line-color", "#6b7684"); P("line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.9, 16, 1.8, 18, 3.2]);
+          if (!/^tunnel/.test(id)) P("line-dasharray", [1.4, 1.1]);
+        }
+      } else if (t === "symbol") {
+        if (/^roadname/.test(id)) P("text-color", "#3f4854");
+        else if (/^place_/.test(id) && !/country|state|continent/.test(id)) P("text-color", "#394556");
+        else if (/^(waterway_label|watername_(lake|lake_pois|lake_line))/.test(id)) P("text-color", "#1d5372");
+        else if (/^watername_(ocean|sea)/.test(id)) P("text-color", "#3d6b86");
+        else if (/^poi_(park|stadium)/.test(id)) P("text-color", "#2c5a37");
+      }
+      return out;
+    }
+    function applyMapContrast() {
+      let st; try { st = map.getStyle(); } catch { return; }
+      if (!st || !st.layers) return;
+      let n = 0;
+      st.layers.forEach(l => {
+        const rules = mcRules(l); if (!rules.length) return;
+        rules.forEach(([prop, val]) => {
+          const key = l.id + "|" + prop;
+          try {
+            if (!MC.orig.has(key)) MC.orig.set(key, map.getPaintProperty(l.id, prop));
+            if (MC.on) { map.setPaintProperty(l.id, prop, val); if (!MC.probe) MC.probe = [l.id, prop, JSON.stringify(val)]; }
+            else { const o = MC.orig.get(key); if (o !== undefined) map.setPaintProperty(l.id, prop, o); }
+            n++;
+          } catch {}
+        });
+      });
+      return n;
+    }
+    // Le style est rechargé lors d'un changement de fond (ou du repli hors-ligne) : on réapplique, et on oublie les anciennes valeurs d'origine
+    map.on("style.load", () => { MC.orig.clear(); MC.probe = null; applyMapContrast(); });
+    // setStyle() « en différentiel » ne relance pas style.load : une sonde détecte le retour aux valeurs d'origine et réapplique
+    let _mcT = 0;
+    map.on("styledata", () => {
+      if (!MC.on || !MC.probe || _mcT) return;
+      _mcT = setTimeout(() => {
+        _mcT = 0;
+        try { const [id, prop, v] = MC.probe; if (map.getLayer(id) && JSON.stringify(map.getPaintProperty(id, prop)) !== v) { MC.orig.clear(); MC.probe = null; applyMapContrast(); } else if (!map.getLayer(id)) { MC.orig.clear(); MC.probe = null; applyMapContrast(); } } catch {}
+      }, 60);
+    });
+    function mapContrastToggle() {
+      MC.on = !MC.on;
+      try { localStorage.setItem("gps_pmr_map_contrast", MC.on ? "on" : "off"); } catch {}
+      applyMapContrast(); optionsSync();
+    }
+    try { if (map.isStyleLoaded()) applyMapContrast(); else map.once("load", applyMapContrast); } catch {}
     map.on("styledata", () => { if (!map.getSource("bumpy-src")) bumpDraw(); });
     function bumpNear(oLon, oLat, dLat, dLon) {
       const k = Math.cos(oLat * Math.PI / 180), ax = oLon * k * 111320, ay = oLat * 110540, bx = dLon * k * 111320, by = dLat * 110540, L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;

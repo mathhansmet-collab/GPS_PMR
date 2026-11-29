@@ -1,13 +1,14 @@
 {
   "name": "gps-pmr-mobile",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "GPS PMR — application mobile (iOS / Android) basée sur Capacitor",
   "scripts": {
     "web": "node scripts/prepare-web.mjs",
     "android:init": "npm run web && npx cap add android && node scripts/patch-native.mjs android && npx cap sync android",
     "ios:init": "npm run web && npx cap add ios && node scripts/patch-native.mjs ios && npx cap sync ios",
-    "sync": "npm run web && npx cap sync"
+    "sync": "npm run web && npx cap sync",
+    "web:fast": "NO_MINIFY=1 node scripts/prepare-web.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -22,5 +23,9 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "three": "0.149.0"
   }
 }

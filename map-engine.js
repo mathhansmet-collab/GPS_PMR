@@ -139,7 +139,80 @@
   // Après un changement de style de carte : tout redessiner
   function redraw(map) { try { if (S.net) setNetwork(map, S.net); if (S.multi) drawMulti(map, S.multi); } catch (e) {} }
 
-  var api = { sliceByDistance: sliceByDistance, multiFeatures: multiFeatures, setNetwork: setNetwork, setNetworkVisible: setNetworkVisible, drawMulti: drawMulti, clearMulti: clearMulti, redraw: redraw, SLOPE_COLOR: SLOPE_COLOR, _state: S };
+
+  // =====  Icônes sémantiques de POI (générées au canvas, enregistrées avec map.addImage)  =====
+  // Chaque icône = pastille de catégorie + glyphe vectoriel blanc + ANNEAU DE STATUT + pastille de statut (✓ ! ✕).
+  // Le statut n'est donc jamais porté par la couleur seule (daltonisme) : la forme du badge le répète.
+  var POI_RING = { yes: "#10B981", limited: "#F59E0B", no: "#EF4444", unknown: "#94A3B8" };   // émeraude · ambre · corail · neutre
+  var POI_BG = { parking: "#0b5fd1", toilet: "#0e7490", pharmacy: "#047857", medical: "#be123c", market: "#b45309", admin: "#1d4ed8",
+                 restaurant: "#c2410c", bar: "#7e22ce", venue: "#be185d", bus: "#a16207", tram: "#4338ca", crossing: "#334155", generic: "#475569" };
+  var POI_KINDS = Object.keys(POI_BG), POI_STATUS = Object.keys(POI_RING);
+  // Statut d'accessibilité normalisé : accepte les valeurs de l'appli (yes/limited/no), les booléens des arrêts et les états PMR (ok/warning/blocked)
+  function poiStatus(v) {
+    if (v === true || v === "yes" || v === "ok" || v === "true") return "yes";
+    if (v === "limited" || v === "warning" || v === "partial") return "limited";
+    if (v === false || v === "no" || v === "blocked" || v === "false") return "no";
+    return "unknown";
+  }
+  function poiKind(cat) { return POI_BG[cat] ? cat : "generic"; }
+  function poiIconName(cat, access) { return "poi-" + poiKind(cat) + "-" + poiStatus(access); }
+  var GLYPH = {   // dessinés dans un repère 64×64, trait blanc arrondi
+    parking: function (c) { c.beginPath(); c.arc(29, 17, 3.6, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(29, 24); c.lineTo(29, 35); c.lineTo(38, 35); c.lineTo(42, 45); c.moveTo(29, 28); c.lineTo(37, 28); c.stroke(); c.beginPath(); c.arc(28, 38, 8.5, 1.1 * Math.PI, 2.55 * Math.PI, true); c.stroke(); },
+    toilet: function (c) { c.font = "800 21px system-ui, Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WC", 32, 33); },
+    pharmacy: function (c) { c.fillRect(27, 15, 10, 30); c.fillRect(17, 25, 30, 10); },
+    medical: function (c) { c.beginPath(); c.moveTo(13, 34); c.lineTo(23, 34); c.lineTo(28, 21); c.lineTo(36, 46); c.lineTo(41, 34); c.lineTo(51, 34); c.stroke(); },
+    market: function (c) { c.beginPath(); c.moveTo(19, 27); c.lineTo(45, 27); c.lineTo(43, 47); c.lineTo(21, 47); c.closePath(); c.fill(); c.beginPath(); c.arc(32, 27, 7, Math.PI, 0); c.stroke(); },
+    admin: function (c) { c.beginPath(); c.moveTo(32, 13); c.lineTo(50, 24); c.lineTo(14, 24); c.closePath(); c.fill(); [19, 28, 37, 46].forEach(function (x) { c.fillRect(x - 2, 28, 4, 14); }); c.fillRect(14, 45, 36, 4); },
+    restaurant: function (c) { c.beginPath(); c.moveTo(24, 14); c.lineTo(24, 48); c.moveTo(18, 14); c.lineTo(18, 26); c.quadraticCurveTo(18, 31, 24, 31); c.quadraticCurveTo(30, 31, 30, 26); c.lineTo(30, 14); c.stroke(); c.beginPath(); c.moveTo(44, 48); c.lineTo(44, 14); c.quadraticCurveTo(37, 20, 38, 33); c.lineTo(44, 33); c.stroke(); },
+    bar: function (c) { c.beginPath(); c.moveTo(16, 16); c.lineTo(48, 16); c.lineTo(32, 36); c.closePath(); c.fill(); c.beginPath(); c.moveTo(32, 36); c.lineTo(32, 48); c.moveTo(23, 48); c.lineTo(41, 48); c.stroke(); },
+    venue: function (c) { c.beginPath(); for (var i = 0; i < 10; i++) { var r = i % 2 ? 8 : 19, a = -Math.PI / 2 + i * Math.PI / 5; c[i ? "lineTo" : "moveTo"](32 + r * Math.cos(a), 33 + r * Math.sin(a)); } c.closePath(); c.fill(); },
+    bus: function (c) { rr(c, 17, 15, 30, 29, 5); c.stroke(); c.beginPath(); c.moveTo(17, 29); c.lineTo(47, 29); c.stroke(); c.beginPath(); c.arc(25, 38, 2.4, 0, 6.3); c.arc(39, 38, 2.4, 0, 6.3); c.fill(); c.fillRect(21, 46, 5, 5); c.fillRect(38, 46, 5, 5); },
+    tram: function (c) { rr(c, 18, 22, 28, 24, 5); c.stroke(); c.beginPath(); c.moveTo(32, 22); c.lineTo(32, 13); c.moveTo(24, 13); c.lineTo(40, 13); c.moveTo(18, 34); c.lineTo(46, 34); c.stroke(); c.beginPath(); c.arc(26, 41, 2.2, 0, 6.3); c.arc(38, 41, 2.2, 0, 6.3); c.fill(); },
+    crossing: function (c) { [14, 23, 32, 41].forEach(function (x) { c.fillRect(x, 15, 6, 34); }); },
+    generic: function (c) { c.beginPath(); c.arc(32, 32, 8, 0, 6.3); c.fill(); }
+  };
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath(); }
+  // Dessine une icône 64×64 dans un contexte 2D (pur : testable avec un faux contexte)
+  function drawPoiIcon(c, kind, status) {
+    kind = poiKind(kind); status = POI_RING[status] ? status : "unknown";
+    c.clearRect(0, 0, 64, 64);
+    c.beginPath(); c.arc(32, 32, 30, 0, 6.3); c.fillStyle = POI_RING[status]; c.fill();                         // anneau de statut
+    c.beginPath(); c.arc(32, 32, 25.5, 0, 6.3); c.fillStyle = "#ffffff"; c.fill();                              // liseré blanc (sépare l'anneau du fond)
+    c.beginPath(); c.arc(32, 32, 23, 0, 6.3); c.fillStyle = POI_BG[kind]; c.fill();                             // pastille de catégorie
+    c.fillStyle = "#ffffff"; c.strokeStyle = "#ffffff"; c.lineWidth = 3.6; c.lineCap = "round"; c.lineJoin = "round";
+    GLYPH[kind](c);
+    // pastille de statut (forme répétée : ✓ / ! / ✕ / ?)
+    c.beginPath(); c.arc(50, 50, 12, 0, 6.3); c.fillStyle = "#ffffff"; c.fill();
+    c.beginPath(); c.arc(50, 50, 9.5, 0, 6.3); c.fillStyle = POI_RING[status]; c.fill();
+    c.strokeStyle = status === "limited" ? "#1f2937" : "#ffffff"; c.fillStyle = c.strokeStyle; c.lineWidth = 3; c.beginPath();
+    if (status === "yes") { c.moveTo(45.5, 50.5); c.lineTo(49, 54); c.lineTo(55, 46.5); c.stroke(); }
+    else if (status === "no") { c.moveTo(46, 46); c.lineTo(54, 54); c.moveTo(54, 46); c.lineTo(46, 54); c.stroke(); }
+    else if (status === "limited") { c.moveTo(50, 44.5); c.lineTo(50, 51); c.stroke(); c.beginPath(); c.arc(50, 55, 1.8, 0, 6.3); c.fill(); }
+    else { c.font = "800 15px system-ui, Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("?", 50, 51); }
+  }
+  var _poiImg = {};
+  // Enregistre toutes les icônes (idempotent, à rappeler après un changement de style : MapLibre efface les images). Renvoie true si le canvas est disponible.
+  function registerPoiIcons(map) {
+    if (!map || typeof document === "undefined") return false;
+    try {
+      for (var i = 0; i < POI_KINDS.length; i++) for (var j = 0; j < POI_STATUS.length; j++) {
+        var name = "poi-" + POI_KINDS[i] + "-" + POI_STATUS[j];
+        if (map.hasImage(name)) continue;
+        if (!_poiImg[name]) {
+          var cv = document.createElement("canvas"); cv.width = cv.height = 64;
+          var cx = cv.getContext("2d"); if (!cx) return false;
+          drawPoiIcon(cx, POI_KINDS[i], POI_STATUS[j]);
+          _poiImg[name] = cx.getImageData(0, 0, 64, 64);
+        }
+        map.addImage(name, _poiImg[name], { pixelRatio: 2 });
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+  // Mise en page commune des couches d'icônes : taille adaptée au zoom, jamais masquées par la collision (les anneaux restent lisibles)
+  var POI_ICON_LAYOUT = { "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 14, 0.72, 17, 0.95], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-anchor": "center" };
+
+  var api = { poiStatus: poiStatus, poiKind: poiKind, poiIconName: poiIconName, drawPoiIcon: drawPoiIcon, registerPoiIcons: registerPoiIcons, POI_ICON_LAYOUT: POI_ICON_LAYOUT, POI_KINDS: POI_KINDS, POI_RING: POI_RING, sliceByDistance: sliceByDistance, multiFeatures: multiFeatures, setNetwork: setNetwork, setNetworkVisible: setNetworkVisible, drawMulti: drawMulti, clearMulti: clearMulti, redraw: redraw, SLOPE_COLOR: SLOPE_COLOR, _state: S };
   root.MapEngine = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof self !== "undefined" ? self : globalThis);

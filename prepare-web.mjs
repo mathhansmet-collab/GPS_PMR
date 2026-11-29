@@ -1,16 +1,22 @@
 // Prépare www/, le dossier que Capacitor embarque dans l'application.
 // Source unique : les fichiers à la racine du dépôt (les mêmes que ceux publiés par GitHub Pages).
 // Échoue (code 1) si un fichier indispensable manque : mieux vaut une compilation qui s'arrête qu'une appli vide.
-// MapLibre GL JS est embarqué en local (www/vendor/maplibre/) : la carte démarre sans réseau (Capacitor iOS/Android, PWA hors ligne).
-//   Ordre de recherche : node_modules/maplibre-gl/dist → vendor/maplibre/ du dépôt → téléchargement de secours (unpkg puis jsDelivr).
+//
+//  • MapLibre GL JS et Three.js sont embarqués en local (www/vendor/…) : démarrage sans réseau.
+//      Ordre de recherche : node_modules → vendor/ du dépôt → téléchargement de secours (unpkg puis jsDelivr).
+//  • Si esbuild est installé (npm install), les modules JS, le service worker et le JS/CSS en ligne de index.html sont minifiés.
+//      Sans esbuild : copie telle quelle (avertissement). Forcer sans minification : NO_MINIFY=1 npm run web
+//  • Un identifiant de version automatique (empreinte du contenu) renomme le cache du service worker : chaque build invalide l'ancien cache.
 import { mkdirSync, copyFileSync, existsSync, cpSync, readFileSync, writeFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 
-const MAPLIBRE_VERSION = "4.7.1";
-const REQUIRED = ["index.html", "sw.js", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js"];   // modules multimodal PMR chargés par index.html
+const MAPLIBRE_VERSION = "4.7.1", THREE_VERSION = "0.149.0";
+const JS_MODULES = ["data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js"];   // modules chargés par index.html
+const REQUIRED = ["index.html", "sw.js", "manifest.json", ...JS_MODULES];
 const OPTIONAL = ["accueil.html"];
-const VENDOR = ["maplibre-gl.js", "maplibre-gl.css"];
 const fail = msg => { console.error("✖ " + msg); process.exit(1); };
+const warn = msg => console.warn("⚠ " + msg);
 
 for (const f of REQUIRED) if (!existsSync(f)) fail(`${f} introuvable à la racine du dépôt (dossier courant : ${process.cwd()})`);
 
@@ -28,27 +34,62 @@ rmSync("www", { recursive: true, force: true });                 // pas de vieux
 mkdirSync("www", { recursive: true });
 for (const f of [...REQUIRED, ...OPTIONAL]) if (existsSync(f)) copyFileSync(f, join("www", f));
 if (existsSync("icons")) cpSync("icons", "www/icons", { recursive: true });
+if (existsSync("vendor")) cpSync("vendor", "www/vendor", { recursive: true });
 
-// --- MapLibre en local ---
-const vdir = join("www", "vendor", "maplibre");
-mkdirSync(vdir, { recursive: true });
-let how = "";
-for (const [label, dir] of [["node_modules", join("node_modules", "maplibre-gl", "dist")], ["vendor/ du dépôt", join("vendor", "maplibre")]]) {
-  if (VENDOR.every(f => existsSync(join(dir, f)))) { for (const f of VENDOR) copyFileSync(join(dir, f), join(vdir, f)); how = label; break; }
-}
-if (!how) {                                                     // node_modules pas encore installé : téléchargement de secours
-  const bases = [`https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/`, `https://cdn.jsdelivr.net/npm/maplibre-gl@${MAPLIBRE_VERSION}/dist/`];
-  for (const f of VENDOR) {
-    let ok = false;
-    for (const base of bases) {
-      try { const r = await fetch(base + f); if (r.ok) { writeFileSync(join(vdir, f), Buffer.from(await r.arrayBuffer())); ok = true; break; } } catch {}
-    }
-    if (!ok) fail(`MapLibre introuvable : lancez « npm install » (ou ajoutez vendor/maplibre/${f}), ou vérifiez la connexion pour le téléchargement de secours`);
+// --- Bibliothèques embarquées (MapLibre obligatoire, Three.js facultatif : chargé à la demande) ---
+async function vendorLib({ name, version, files, nodeDir, required }) {
+  const dest = join("www", "vendor", name); mkdirSync(dest, { recursive: true });
+  for (const [label, dir] of [["node_modules", nodeDir], ["vendor/ du dépôt", join("vendor", name)]]) {
+    if (files.every(f => existsSync(join(dir, f)))) { for (const f of files) copyFileSync(join(dir, f), join(dest, f)); return label; }
   }
-  how = "téléchargement de secours";
+  const bases = [`https://unpkg.com/${nodeDir.split("node_modules/")[1].split("/")[0]}@${version}/${nodeDir.split("/").slice(2).join("/")}/`, `https://cdn.jsdelivr.net/npm/${nodeDir.split("node_modules/")[1].split("/")[0]}@${version}/${nodeDir.split("/").slice(2).join("/")}/`];
+  for (const f of files) {
+    let ok = false;
+    for (const base of bases) { try { const r = await fetch(base + f); if (r.ok) { writeFileSync(join(dest, f), Buffer.from(await r.arrayBuffer())); ok = true; break; } } catch {} }
+    if (!ok) { if (required) fail(`${name} introuvable : lancez « npm install » (ou ajoutez vendor/${name}/${f}), ou vérifiez la connexion pour le téléchargement de secours`); return null; }
+  }
+  return "téléchargement de secours";
 }
-for (const f of VENDOR) if (!existsSync(join(vdir, f)) || statSync(join(vdir, f)).size < 10000) fail(`www/vendor/maplibre/${f} absent ou vide`);
-if (existsSync("vendor") && how !== "vendor/ du dépôt") for (const d of ["vendor"]) cpSync(d, join("www", d), { recursive: true, filter: s => !/maplibre-gl\.(js|css)$/.test(s) });   // autres bibliothèques locales éventuelles
+const mlHow = await vendorLib({ name: "maplibre", version: MAPLIBRE_VERSION, files: ["maplibre-gl.js", "maplibre-gl.css"], nodeDir: "node_modules/maplibre-gl/dist", required: true });
+const thHow = await vendorLib({ name: "three", version: THREE_VERSION, files: ["three.min.js"], nodeDir: "node_modules/three/build", required: false });
+if (!thHow) warn("Three.js non embarqué : l'avatar 3D le chargera depuis un CDN (réseau requis la première fois)");
+for (const f of ["maplibre-gl.js", "maplibre-gl.css"]) if (!existsSync(join("www/vendor/maplibre", f)) || statSync(join("www/vendor/maplibre", f)).size < 10000) fail(`www/vendor/maplibre/${f} absent ou vide`);
+
+// --- Identifiant de version automatique (empreinte du contenu source) ---
+const h = createHash("sha256");
+for (const f of [...REQUIRED, ...OPTIONAL]) if (existsSync(f)) h.update(readFileSync(f));
+const d = new Date(), pad = n => String(n).padStart(2, "0");
+const BUILD_ID = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${h.digest("hex").slice(0, 8)}`;
+let swText = readFileSync("www/sw.js", "utf8");
+if (!/const APP_CACHE\s*=\s*"gps-pmr-app-[^"]+"/.test(swText)) fail("APP_CACHE introuvable dans sw.js");
+swText = swText.replace(/(const APP_CACHE\s*=\s*)"gps-pmr-app-[^"]+"/, `$1"gps-pmr-app-${BUILD_ID}"`);
+writeFileSync("www/sw.js", swText);
+let html = readFileSync("www/index.html", "utf8");
+html = html.replace(/<meta name="gps-pmr-build"[^>]*>\s*/, "").replace("<head>", `<head>\n  <meta name="gps-pmr-build" content="${BUILD_ID}" />`);
+writeFileSync("www/index.html", html);
+writeFileSync("www/build.json", JSON.stringify({ build: BUILD_ID, maplibre: MAPLIBRE_VERSION, three: THREE_VERSION }) + "\n");
+
+// --- Minification (esbuild) ---
+let esbuild = null, saved = 0;
+if (process.env.NO_MINIFY !== "1") { try { esbuild = await import("esbuild"); } catch { warn("esbuild absent (npm install) : fichiers copiés sans minification"); } }
+if (esbuild) {
+  const before = f => statSync(join("www", f)).size;
+  const jsOpts = { minify: true, target: "es2019", legalComments: "none" };
+  for (const f of [...JS_MODULES, "sw.js"]) {
+    const src = readFileSync(join("www", f), "utf8"), b = before(f);
+    try { writeFileSync(join("www", f), esbuild.transformSync(src, { ...jsOpts, loader: "js" }).code); saved += b - before(f); }
+    catch (e) { fail(`minification de ${f} impossible : ${e.message.split("\n")[0]}`); }
+  }
+  // index.html : <style> en ligne → CSS minifié ; <script> en ligne → espaces + syntaxe seulement (les noms globaux appelés par onclick="…" restent intacts)
+  let page = readFileSync("www/index.html", "utf8"); const b0 = Buffer.byteLength(page);
+  page = page.replace(/<style>([\s\S]*?)<\/style>/g, (m, css) => { try { return "<style>" + esbuild.transformSync(css, { loader: "css", minify: true, legalComments: "none" }).code.trim() + "</style>"; } catch { return m; } });
+  page = page.replace(/<script>([\s\S]*?)<\/script>/g, (m, js) => {
+    if (!js.trim()) return m;
+    try { return "<script>" + esbuild.transformSync(js, { loader: "js", minifyWhitespace: true, minifySyntax: true, target: "es2019", legalComments: "none" }).code.trim() + "</script>"; }
+    catch (e) { warn("script en ligne conservé tel quel : " + e.message.split("\n")[0]); return m; }
+  });
+  writeFileSync("www/index.html", page); saved += b0 - Buffer.byteLength(page);
+}
 
 // L'application doit pouvoir s'ouvrir hors réseau : on vérifie ce que le Service Worker met en cache
 const absent = shell.map(q => q.slice(1, -1)).filter(f => f !== "./" && !/^https?:/.test(f) && !existsSync(join("www", f)));
@@ -56,4 +97,4 @@ if (absent.length) fail("absents de www/ : " + absent.join(", "));
 const idx = readFileSync(join("www", "index.html"), "utf8");
 if (!idx.includes("vendor/maplibre/maplibre-gl.js")) fail("index.html ne charge pas ./vendor/maplibre/maplibre-gl.js");
 const size = f => Math.round(statSync(join("www", f)).size / 1024);
-console.log(`✔ www/ prêt — index.html ${size("index.html")} Ko, sw.js ${size("sw.js")} Ko, MapLibre ${MAPLIBRE_VERSION} embarqué (${size("vendor/maplibre/maplibre-gl.js")} Ko, source : ${how}), ${icons.size} fichiers d'icônes/shell vérifiés`);
+console.log(`✔ www/ prêt — version ${BUILD_ID} — index.html ${size("index.html")} Ko, sw.js ${size("sw.js")} Ko, MapLibre ${MAPLIBRE_VERSION} (${mlHow}), Three.js ${thHow || "CDN"} ${esbuild ? `— minifié, ${Math.round(saved / 1024)} Ko économisés` : "— non minifié"}`);
