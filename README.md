@@ -17,7 +17,7 @@ Les données de l'utilisateur (profil, favoris, trajets) restent **sur l'apparei
 | `data-worker.js` | Traitement des données en arrière-plan. |
 | `tools.js` | Outils techniques chargés à la demande : diagnostic et « Mes données » (voir, exporter, effacer). |
 | `vendor/maplibre`, `vendor/three` | Bibliothèques embarquées (Three.js est chargé seulement pour l'avatar 3D). |
-| `scripts/prepare-web.mjs` | Construction : `npm run build` → dossier `www/`. |
+| `prepare-web.mjs` | Construction : `npm run build` → dossier `www/`. |
 
 ## Construire
 

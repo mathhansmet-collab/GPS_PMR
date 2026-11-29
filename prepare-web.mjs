@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 
 const MAPLIBRE_VERSION = "4.7.1", THREE_VERSION = "0.149.0";
-const JS_MODULES = ["data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js"];   // modules chargés par index.html
+const JS_MODULES = ["data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js", "tools.js"];   // modules chargés par index.html
 const REQUIRED = ["index.html", "sw.js", "manifest.json", ...JS_MODULES];
 const OPTIONAL = ["accueil.html"];
 const fail = msg => { console.error("✖ " + msg); process.exit(1); };
@@ -89,6 +89,44 @@ if (esbuild) {
     catch (e) { warn("script en ligne conservé tel quel : " + e.message.split("\n")[0]); return m; }
   });
   writeFileSync("www/index.html", page); saved += b0 - Buffer.byteLength(page);
+}
+
+// --- Feuille de style sortie de index.html (styles.<empreinte>.css), à la même place : l'ordre de la cascade ne change pas ---
+if (process.env.NO_EXTERNAL !== "1") {
+  const page = readFileSync("www/index.html", "utf8");
+  const re = /<style>([\s\S]*?)<\/style>/g; let best = null, m;
+  while ((m = re.exec(page))) if (!best || m[1].length > best[1].length) best = m;
+  if (best && best[1].length > 20000 && !/@import/.test(best[1]) && !/url\((?!["']?data:)/.test(best[1])) {   // pas d'@import ni d'url() relative : rien à recalculer
+    const cssFile = "styles." + createHash("sha256").update(best[1]).digest("hex").slice(0, 10) + ".css";
+    writeFileSync(join("www", cssFile), best[1].trim() + "\n");
+    writeFileSync("www/index.html", page.slice(0, best.index) + `<link rel="stylesheet" href="${cssFile}">` + page.slice(best.index + best[0].length));
+    let s = readFileSync("www/sw.js", "utf8");
+    if (!/\bSHELL\s*=\s*\[/.test(s)) fail("SHELL introuvable dans sw.js");
+    writeFileSync("www/sw.js", s.replace(/(\bSHELL\s*=\s*\[)/, `$1"${cssFile}", `));
+    shell.push(`"${cssFile}"`);
+  } else warn("feuille de style principale conservée dans index.html (absente, trop petite, @import ou url() relative)");
+}
+
+// --- Script principal sorti de index.html (app.<empreinte>.js) ---
+// Le HTML s'affiche plus vite (petit document), le script est mis en cache à part et profite du cache de code de V8 ;
+// le nom contient l'empreinte du contenu : jamais de vieux script servi par le cache HTTP avec un nouvel index.html.
+// Le fichier source reste un seul index.html (les tests et GitHub Pages direct fonctionnent toujours) ; NO_EXTERNAL=1 désactive.
+let appFile = null;
+if (process.env.NO_EXTERNAL !== "1") {
+  const page = readFileSync("www/index.html", "utf8");
+  const re = /<script>([\s\S]*?)<\/script>/g; let best = null, m;
+  while ((m = re.exec(page))) if (!best || m[1].length > best[1].length) best = m;
+  if (best && best[1].length > 100000) {
+    const code = best[1];
+    appFile = "app." + createHash("sha256").update(code).digest("hex").slice(0, 10) + ".js";
+    writeFileSync(join("www", appFile), code.trim() + "\n");
+    writeFileSync("www/index.html", page.slice(0, best.index) + `<script src="${appFile}"></script>` + page.slice(best.index + best[0].length));
+    let s = readFileSync("www/sw.js", "utf8");
+    if (!/\bSHELL\s*=\s*\[/.test(s)) fail("SHELL introuvable dans sw.js");
+    s = s.replace(/(\bSHELL\s*=\s*\[)/, `$1"${appFile}", `);
+    writeFileSync("www/sw.js", s);
+    shell.push(`"${appFile}"`);
+  } else warn("script principal introuvable : conservé dans index.html");
 }
 
 // L'application doit pouvoir s'ouvrir hors réseau : on vérifie ce que le Service Worker met en cache
