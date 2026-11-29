@@ -1454,6 +1454,10 @@
     }
     body.eco-glass-mode:not(.power-save) .toolbar button.pill-bar[aria-pressed="true"] { background: rgba(56, 189, 248, 0.24) !important; border-color: #38bdf8 !important; }
     .legend .leg-fold { position: sticky; bottom: -2px; background: var(--card2); z-index: 1; }
+
+  .tb-adv{margin-top:6px}.tb-adv>summary{cursor:pointer;font-weight:700;padding-left:10px;padding-right:10px}
+  #diagBox{position:fixed;left:8px;bottom:8px;z-index:99999;max-width:min(92vw,420px);max-height:55vh;max-height:55dvh;overflow:auto;background:rgba(15,23,42,.94);color:#e2e8f0;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:12px;border:1px solid #475569;white-space:pre-wrap;word-break:break-word}
+  #diagBox button{font:inherit;min-height:32px;margin:6px 6px 0 0;padding:0 10px;border-radius:8px;border:1px solid #64748b;background:#1e293b;color:#f1f5f9;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1666,6 +1670,9 @@
         <button id="watchAlertBtn2" class="pill-bar mobile-only" onclick="toggleWatchAlerts()" aria-pressed="false" aria-label="Alertes montre : relayer le guidage par notifications" title="Alertes montre"><span class="ico">⌚</span><span class="lbl">Alertes montre</span></button>
         <button id="helpBtn" class="pill-bar" onclick="openTuto()" aria-label="Aide : comment utiliser l'application" title="Aide / tutoriel"><span class="ico">❓</span><span class="lbl">Aide</span></button>
         <button class="pill-bar" onclick="openHelp()" aria-label="Aide et raccourcis clavier" title="Raccourcis (?)"><span class="ico">⌨️</span><span class="lbl">Raccourcis clavier</span></button>
+        <details id="advSettings" class="tb-adv"><summary>Avancé</summary>
+          <button id="diagBtn" class="pill-bar" onclick="DiagPanel.toggle()" aria-label="Afficher le diagnostic technique (images par seconde, mémoire, erreurs)" title="Diagnostic technique"><span class="ico">🩺</span><span class="lbl">Diagnostic technique</span></button>
+        </details>
       </div>
     </div>
 
@@ -13279,7 +13286,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       }
       return { get, put, warm: () => open().catch(() => {}) };
     })();
-    window.addEventListener("load", () => setTimeout(() => ZoneIDB.warm(), 800));
+    window.addEventListener("load", () => { const go = () => ZoneIDB.warm(); (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500)); });
 
     const CityPicker = (() => {
       const LS_RECENT = "gps_pmr_cities_v1", LS_LAST = "gps_pmr_city_last_v1";
@@ -13812,6 +13819,39 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       updateOfflineStatus();
       initGeolocation();
     });
+
+    // ── Diagnostic technique (réglages › Avancé, ou ?diag=1) : 100 % local, rien n'est envoyé ──
+    const DiagPanel = (() => {
+      let box = null, raf = 0, timer = 0, frames = 0, t0 = 0, fps = 0, longMax = 0, longN = 0, po = null;
+      const errs = [];
+      const push = m => { errs.push(new Date().toLocaleTimeString("fr-FR") + " " + String(m).slice(0, 200)); if (errs.length > 15) errs.shift(); };
+      window.addEventListener("error", e => push("erreur: " + (e.message || e)));
+      window.addEventListener("unhandledrejection", e => push("promesse: " + ((e.reason && e.reason.message) || e.reason)));
+      try { po = new PerformanceObserver(l => l.getEntries().forEach(e => { longN++; if (e.duration > longMax) longMax = e.duration; })); po.observe({ type: "longtask", buffered: true }); } catch {}
+      const tick = t => { frames++; if (!t0) t0 = t; if (t - t0 >= 1000) { fps = Math.round(frames * 1000 / (t - t0)); frames = 0; t0 = t; } raf = requestAnimationFrame(tick); };
+      async function render() {
+        if (!box) return;
+        const m = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + " Mo" : "n/d";
+        let st = "n/d"; try { const e = await navigator.storage.estimate(); st = Math.round(e.usage / 1048576) + " Mo / " + Math.round(e.quota / 1048576) + " Mo"; } catch {}
+        const nav = performance.getEntriesByType("navigation")[0];
+        const build = (document.querySelector('meta[name="gps-pmr-build"]') || {}).content || "source";
+        const mp = window.map ? `zoom ${map.getZoom().toFixed(1)} · pitch ${Math.round(map.getPitch())}° · ${map.getStyle() ? map.getStyle().layers.length : 0} couches` : "carte: n/d";
+        box.firstChild.textContent = `Diagnostic · build ${build}\nimages/s: ${fps}\ntas JS: ${m}\nstockage: ${st}\ntâches longues: ${longN} (max ${Math.round(longMax)} ms)\nchargement: ${nav ? Math.round(nav.domContentLoadedEventEnd) + " ms (DCL)" : "n/d"}\n${mp}\nréseau: ${navigator.onLine ? "en ligne" : "hors ligne"} · SW: ${navigator.serviceWorker && navigator.serviceWorker.controller ? "actif" : "inactif"}\nerreurs (${errs.length}):\n${errs.join("\n") || "aucune"}`;
+      }
+      function open() {
+        if (box) return;
+        box = document.createElement("div"); box.id = "diagBox"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Diagnostic technique");
+        box.appendChild(document.createTextNode(""));
+        const c = document.createElement("button"); c.textContent = "Copier"; c.onclick = () => { try { navigator.clipboard.writeText(box.firstChild.textContent); } catch {} };
+        const x = document.createElement("button"); x.textContent = "Fermer"; x.onclick = close;
+        box.append(c, x); document.body.appendChild(box);
+        t0 = 0; frames = 0; raf = requestAnimationFrame(tick); timer = setInterval(render, 1000); render();
+      }
+      function close() { if (!box) return; cancelAnimationFrame(raf); clearInterval(timer); box.remove(); box = null; }
+      function toggle() { box ? close() : open(); }
+      if (/[?&]diag=1\b/.test(location.search)) window.addEventListener("load", () => setTimeout(open, 500));
+      return { open, close, toggle, isOpen: () => !!box, errors: () => errs.slice() };
+    })();
   </script>
 </body>
 </html>
