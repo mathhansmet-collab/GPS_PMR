@@ -42,13 +42,13 @@
       --sub: #555555;
       --border: rgba(0, 0, 0, 0.12);
     }
-    body.dark {
-      --bg: rgba(20, 20, 24, 0.94);
-      --card: #232329;
-      --card2: #2d2d35;
-      --text: #f5f5f7;
-      --sub: #b0b0ba;
-      --border: rgba(255, 255, 255, 0.16);
+    body.dark {          /* Dark Glassmorphism accessible : texte ≥ 7:1 (WCAG AAA) sur le verre sombre */
+      --bg: rgba(15, 23, 42, 0.86);
+      --card: #1e293b;
+      --card2: #273449;
+      --text: #f8fafc;
+      --sub: #cbd5e1;
+      --border: rgba(255, 255, 255, 0.14);
     }
     *, *::before, *::after { box-sizing: border-box; }
     * { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", system-ui, sans-serif; }
@@ -56,7 +56,7 @@
 
     .sidebar {
       position: absolute; top: 14px; left: 14px; bottom: 14px; width: 415px; z-index: 10;
-      background: var(--bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      background: var(--bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--border); border-radius: 22px;
       padding: 16px; display: flex; flex-direction: column; gap: 11px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.22); overflow: hidden;
@@ -776,7 +776,7 @@
       --lg-sel-bg: linear-gradient(180deg, rgba(64,156,255,0.34), rgba(64,156,255,0.18));
       --lg-sel-border: 1px solid rgba(120,185,255,0.75);
       --lg-sel-text: #cfe6ff;
-      --lg-sub: #c4c8d4;            /* 10,7:1 sur #0d1424 (AAA) */
+      --lg-sub: #cbd5e1;            /* 12:1 sur #0d1424, ≥ 7:1 même sur le verre sombre au-dessus d'une carte blanche (AAA) */
       --lg-accent: #6cb6ff;         /* 8,3:1 (AAA) */
       --lg-warn-bg: rgba(255,214,10,0.12); --lg-warn-text: #ffd60a; --lg-warn-border: 1.5px solid #ffd60a;
       --lg-sos-bg: rgba(255,107,107,0.14); --lg-sos-text: #ff8a80; --lg-sos-border: 1.5px solid #ff6b6b;
@@ -1438,6 +1438,22 @@
     @media (prefers-reduced-motion: reduce) { .pmr-acc .acc-chev { transition: none; } }
     /* « Y aller » : le bouton principal, large et très visible */
     #routeBox > .row.between .go { min-height: 56px; min-width: 132px; padding: 10px 26px; font-size: 20px; font-weight: 800; border-radius: 18px; }
+
+    /* Légende : pastilles de statut à anneau (même code visuel que les icônes de la carte) */
+    .legend .leg-sec { flex-basis: 100%; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--sub); padding-top: 4px; }
+    .legend.collapsed .leg-sec { display: none; }
+    .legend .ring { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; border: 3px solid var(--c); background: #fff; color: #111827; font: 800 10px/1 system-ui, sans-serif; font-style: normal; vertical-align: -4px; flex: none; }
+
+    /* =====  Mode nuit : Dark Glassmorphism accessible (sauf économie d'énergie réelle : OLED opaque, aucun flou)  ===== */
+    body.eco-glass-mode:not(.power-save) :is(.sidebar, .legend, .toolbar button.pill-bar, #fabLocate, .maplibregl-ctrl-group, .toolbar.menu-open .tb-menu, .install-card) {
+      background: rgba(15, 23, 42, 0.86) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      -webkit-backdrop-filter: blur(16px) !important; backdrop-filter: blur(16px) !important; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+    }
+    body.eco-glass-mode:not(.power-save) :is(.route-planner, .mode-shell, #placesCard, .scroll-area > .card, #routeBox) {   /* cartes imbriquées : teinte seule, pas de second flou */
+      background: rgba(30, 41, 59, 0.62) !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important;
+    }
+    body.eco-glass-mode:not(.power-save) .toolbar button.pill-bar[aria-pressed="true"] { background: rgba(56, 189, 248, 0.24) !important; border-color: #38bdf8 !important; }
+    .legend .leg-fold { position: sticky; bottom: -2px; background: var(--card2); z-index: 1; }
 </style>
 </head>
 <body>
@@ -1675,17 +1691,24 @@
 
   <div class="legend" id="legend" role="button" tabindex="0" aria-label="Légende de la carte, activer pour replier ou déplier" onclick="toggleLegend()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleLegend();}">
     <b class="leg-title">🎨 Légende ▸</b>
-    <span><i class="dot" style="background:#007aff;"></i>Parking PMR</span>
-    <span><i class="dot" style="background:#06b6d4;"></i>Toilettes PMR</span>
-    <span><i class="dot" style="background:#10b981;"></i>Pharmacie</span>
-    <span><i class="dot" style="background:#e11d48;"></i>Médecin / Santé</span>
-    <span><i class="dot" style="background:#d97706;"></i>Supermarché</span>
-    <span><i class="dot" style="background:#2563eb;"></i>Administration</span>
-    <span><i class="dot" style="background:#22c55e;"></i>Accessible</span>
-    <span><i class="dot" style="background:#f59e0b;"></i>Partiel</span>
-    <span><i class="dot" style="background:#ef4444;"></i>Non accessible</span>
-    <span><i class="dot" style="background:#a855f7;"></i>Bar</span>
-    <span><i class="dot" style="background:#ec4899;"></i>Spectacle</span>
+    <b class="leg-sec">Types de lieux</b>
+    <span><i class="dot" style="background:#0b5fd1;"></i>Parking PMR</span>
+    <span><i class="dot" style="background:#0e7490;"></i>Toilettes PMR</span>
+    <span><i class="dot" style="background:#047857;"></i>Pharmacie</span>
+    <span><i class="dot" style="background:#be123c;"></i>Médecin / Santé</span>
+    <span><i class="dot" style="background:#b45309;"></i>Supermarché</span>
+    <span><i class="dot" style="background:#1d4ed8;"></i>Administration</span>
+    <span><i class="dot" style="background:#c2410c;"></i>Restaurant</span>
+    <span><i class="dot" style="background:#7e22ce;"></i>Bar</span>
+    <span><i class="dot" style="background:#be185d;"></i>Spectacle</span>
+    <span><i class="dot" style="background:#a16207;"></i>Arrêt de bus</span>
+    <span><i class="dot" style="background:#4338ca;"></i>Arrêt de tram</span>
+    <span><i class="dot" style="background:#334155;"></i>Passage protégé</span>
+    <b class="leg-sec">Anneau de statut</b>
+    <span><i class="ring" style="--c:#10B981;">✓</i>Accessible</span>
+    <span><i class="ring" style="--c:#F59E0B;">!</i>Partiel / vigilance</span>
+    <span><i class="ring" style="--c:#EF4444;">✕</i>Obstacle / inaccessible</span>
+    <span><i class="ring" style="--c:#94A3B8;">?</i>Statut inconnu</span>
     <b class="leg-fold" aria-hidden="true">▾ Replier</b>
   </div>
 
@@ -5909,7 +5932,9 @@
         }
         render();
       }
-      return { init, toggle, active, state: st };
+      // « saver » : économie d'énergie réelle (batterie ≤ 30 %, bouton 🔋, mode économie). Le thème système sombre seul ne coupe PAS le verre dépoli.
+      function saver() { return !!(st.manual || st.lowBatt || psOn === true); }
+      return { init, toggle, active, saver, state: st };
     })();
     function toggleEcoGlass() { EcoGlass.toggle(); }
 
@@ -6026,6 +6051,7 @@
         : (userManualTheme ? userManualTheme === "night" : (isDark || EcoGlass.active() || (isNavigating && autoNight)));
       document.body.classList.toggle("dark", night);
       document.body.classList.toggle("eco-glass-mode", night);
+      document.body.classList.toggle("power-save", night && EcoGlass.saver());   // nuit « normale » = Dark Glassmorphism ; nuit + économie = OLED opaque sans flou
       av3("refresh");
       const dm = document.getElementById("darkModeBtn");
       if (dm) {
@@ -6808,7 +6834,7 @@
       };
       if (map.getSource("parkings")) setSrcIfChanged("parkings", refId(allPlaces) + "|" + allPlaces.length, () => parkingGeoJSON);
       else {
-        map.addSource("parkings", { type: "geojson", data: parkingGeoJSON, cluster: true, clusterMaxZoom: 15, clusterRadius: 42 });
+        map.addSource("parkings", { type: "geojson", data: parkingGeoJSON, cluster: true, clusterMaxZoom: 14, clusterRadius: 50 });
         map.addLayer({
           id: "parkings-clusters", type: "circle", source: "parkings", filter: ["has", "point_count"],
           layout: { visibility: visibleLayers.parking ? "visible" : "none" },
@@ -6841,7 +6867,7 @@
       if (map.getSource("pois")) { map.getSource("pois").setData(poisGeoJSON); const pc = map.getSource("pois-count"); if (pc) pc.setData(poisGeoJSON); }
       else {
         // Regroupement (clustering) : en dézoomant, les lieux proches sont fondus en pastilles « verre » avec leur nombre
-        map.addSource("pois", { type: "geojson", data: poisGeoJSON, cluster: true, clusterMaxZoom: 15, clusterRadius: 46 });
+        map.addSource("pois", { type: "geojson", data: poisGeoJSON, cluster: true, clusterMaxZoom: 14, clusterRadius: 50 });
         map.addLayer({
           id: "pois-clusters-halo", type: "circle", source: "pois", filter: ["has", "point_count"],
           paint: { "circle-color": "rgba(15,23,42,0.16)", "circle-blur": 0.8, "circle-radius": ["step", ["get", "point_count"], 25, 20, 30, 80, 36] }
@@ -6853,7 +6879,7 @@
         });
         // Les nombres utilisent des polices (glyphes) téléchargées : on les isole dans une 2e source identique,
         // pour qu'un échec réseau sur les polices ne fasse jamais disparaître les points ni les grappes.
-        map.addSource("pois-count", { type: "geojson", data: poisGeoJSON, cluster: true, clusterMaxZoom: 15, clusterRadius: 46 });
+        map.addSource("pois-count", { type: "geojson", data: poisGeoJSON, cluster: true, clusterMaxZoom: 14, clusterRadius: 50 });
         map.addLayer({
           id: "pois-cluster-count", type: "symbol", source: "pois-count", filter: ["has", "point_count"],
           layout: { "text-field": "{point_count_abbreviated}", "text-size": 13, "text-allow-overlap": true, ...clusterTextFont() },
