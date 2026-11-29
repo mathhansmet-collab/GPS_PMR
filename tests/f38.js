@@ -163,7 +163,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     await ctx.close();
   }
   const sw=require('fs').readFileSync(path.resolve('../pwa/sw.js'),'utf8');
-  ok(/gps-pmr-app-v21/.test(sw)&&/tiles\.basemaps\.cartocdn\.com/.test(sw)&&/isStyle/.test(sw),'SW v5 : hôte de tuiles CARTO + style non figé');
+  ok(/gps-pmr-app-v22/.test(sw)&&/tiles\.basemaps\.cartocdn\.com/.test(sw)&&/isStyle/.test(sw),'SW v5 : hôte de tuiles CARTO + style non figé');
   ok(errs.length===0,'aucune erreur JS',errs);
   console.log(fails?'ÉCHEC':'TOUT OK'); await browser.close(); process.exit(fails?1:0);
 })();

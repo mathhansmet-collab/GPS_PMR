@@ -155,7 +155,7 @@ const lockInit=()=>{
   const head=await a.evaluate(()=>({man:document.querySelector('link[rel=manifest]')?.getAttribute('href'),ati:document.querySelector('link[rel=apple-touch-icon]')?.getAttribute('href'),cap:document.querySelector('meta[name=apple-mobile-web-app-capable]')?.content,theme:document.querySelector('meta[name=theme-color]')?.content,blob:[...document.querySelectorAll('link[rel=manifest]')].length}));
   ok(head.man==='manifest.json'&&head.ati&&head.cap==='yes'&&head.blob===1,'balises head : manifest, apple-touch-icon, capable=yes, un seul manifeste',head);
   await a.reload(); await a.waitForTimeout(2500);
-  const sw=await a.evaluate(async()=>{ const r=await navigator.serviceWorker.getRegistration(); const keys=await caches.keys(); const c=await caches.open('gps-pmr-app-v21'); const k=(await c.keys()).map(x=>new URL(x.url).pathname); return {active:!!(r&&r.active),ctrl:!!navigator.serviceWorker.controller,keys,k}; });
+  const sw=await a.evaluate(async()=>{ const r=await navigator.serviceWorker.getRegistration(); const keys=await caches.keys(); const c=await caches.open('gps-pmr-app-v22'); const k=(await c.keys()).map(x=>new URL(x.url).pathname); return {active:!!(r&&r.active),ctrl:!!navigator.serviceWorker.controller,keys,k}; });
   ok(sw.active&&sw.ctrl,'Service Worker actif et contrôle la page',sw);
   ok(['/manifest.json','/icons/icon-192.png','/icons/icon-512.png','/icons/icon-maskable-512.png','/icons/apple-touch-icon.png'].every(p=>sw.k.includes(p)),'coque préchargée dans le cache (manifest + icônes)',sw.k);
   const cdp=await ctx.newCDPSession(a); let inst={installabilityErrors:[]}; try{ inst=await cdp.send('Page.getInstallabilityErrors'); }catch(e){ inst={err:String(e)}; }

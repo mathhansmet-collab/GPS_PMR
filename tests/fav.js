@@ -1,0 +1,109 @@
+const { chromium } = require('playwright');
+const VW=+process.argv[2]||420, VH=+process.argv[3]||860, TAG=process.argv[4]||'m';
+const fs = require('fs');
+const path = require('path');
+const HTML = path.resolve('../gps-pmr.html');
+const ML = path.resolve('node_modules/maplibre-gl/dist/maplibre-gl.js');
+const MLCSS = path.resolve('node_modules/maplibre-gl/dist/maplibre-gl.css');
+
+function encode(n){ n = n<0 ? ~(n<<1) : (n<<1); let s=''; while(n>=0x20){ s+=String.fromCharCode((0x20|(n&0x1f))+63); n>>=5;} return s+String.fromCharCode(n+63); }
+function polyline6(pts){ let la=0,lo=0,s=''; for(const [lon,lat] of pts){ const a=Math.round(lat*1e6), b=Math.round(lon*1e6); s+=encode(a-la)+encode(b-lo); la=a; lo=b;} return s; }
+
+const lat0=47.4784, lon0=-0.5632, k=111320, cl=Math.cos(lat0*Math.PI/180);
+const P=(e,n)=>[lon0+e/(k*cl), lat0+n/k];
+const route=[]; for(let e=0;e<=300;e+=10) route.push(P(e,0)); for(let n=10;n<=250;n+=10) route.push(P(300,n));
+
+(async()=>{
+  const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+  const ctx = await browser.newContext({ geolocation:{latitude:lat0,longitude:lon0}, permissions:['geolocation'], viewport:{width:VW,height:VH}, deviceScaleFactor:1 });
+  const page = await ctx.newPage();
+  const errors=[]; page.on('pageerror', e=>errors.push('PAGEERROR '+e.message)); page.on('console', m=>{ if(m.type()==='error') errors.push('CONSOLE '+m.text().slice(0,200)); });
+
+  await page.route('**/*', async route_ => {
+    const req = route_.request(); const url = req.url();
+    const json = (o,status=200)=>route_.fulfill({status, contentType:'application/json', headers:{'access-control-allow-origin':'*'}, body:JSON.stringify(o)});
+    if (url.startsWith('file://')) return route_.continue();
+    if (url.includes('maplibre-gl.js')) return route_.fulfill({path:ML, contentType:'application/javascript'});
+    if (url.includes('maplibre-gl.css')) return route_.fulfill({path:MLCSS, contentType:'text/css'});
+    if (/openfreemap|cartocdn\.com\/gl\//.test(url)) return json({version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#e8e8e8'}}]});
+    if (url.includes('overpass') || url.includes('kumi') || url.includes('mail.ru')) {
+      const body = decodeURIComponent((req.postData()||'').replace(/^data=/,''));
+      await new Promise(r=>setTimeout(r, url.includes('overpass-api')?300:50));
+      if (body.includes('"highway"="steps"')) {
+        return json({elements:[
+          {type:'way',id:1,center:{lat:lat0+2/k,lon:lon0+120/(k*cl)},tags:{highway:'steps'}},
+          {type:'node',id:2,lat:lat0+3/k,lon:lon0+200/(k*cl),tags:{barrier:'kerb',height:'0.12'}}]});
+      }
+      if (body.includes('toilets|pharmacy')) return json({elements:[
+        {type:'node',id:10,lat:lat0+0.002,lon:lon0+0.002,tags:{amenity:'toilets',wheelchair:'yes',name:'WC test'}},
+        {type:'node',id:11,lat:lat0+0.003,lon:lon0-0.002,tags:{amenity:'pharmacy',name:'Pharmacie <b>X</b>',wheelchair:'limited'}},
+        {type:'way',id:10,center:{lat:lat0-0.002,lon:lon0+0.001},tags:{amenity:'parking',"capacity:disabled":'3',name:'Parking test'}}]});
+      if (body.includes('"restaurant"')) return json({elements:[
+        {type:'node',id:20,lat:lat0+0.001,lon:lon0-0.001,tags:{amenity:'restaurant',name:'Resto test',wheelchair:'yes'}}]});
+      if (body.includes('tram_stop')) return json({elements:[
+        {type:'node',id:30,lat:lat0+0.004,lon:lon0,tags:{railway:'tram_stop',name:'Station T',wheelchair:'yes'}},
+        {type:'node',id:31,lat:lat0-0.004,lon:lon0,tags:{highway:'bus_stop',name:'Arrêt B'}}]});
+      return json({elements:[]});
+    }
+    if (url.includes('geocodage/reverse')) return json({features:[{properties:{city:'Angers'}}]});
+    if (url.includes('altimetrie')) { const n=(new URL(url).searchParams.get('lon')||'').split('|').length; return json({elevations:Array.from({length:n},(_,i)=>50+ (i>n*0.3&&i<n*0.5? (i-n*0.3)*2.2:(i>=n*0.5? n*0.2*2.2:0)))}); }
+    if (url.includes('valhalla')) {
+      const maneuvers=[{instruction:'Dirigez-vous vers l\'est.',length:0.3,type:1,begin_shape_index:0,end_shape_index:30,verbal_post_transition_instruction:'Continuez sur 300 mètres.'},
+        {instruction:'Tournez à gauche.',length:0.25,type:15,begin_shape_index:30,end_shape_index:route.length-1},
+        {instruction:'Vous êtes arrivé.',length:0,type:4,begin_shape_index:route.length-1,end_shape_index:route.length-1}];
+      return json({trip:{summary:{time:420,length:0.55},legs:[{shape:polyline6(route),maneuvers}]}});
+    }
+    if (url.includes('data.angers.fr')) return json(url.includes('/records')?{results:[]}:[]);
+    if (url.includes('data.gouv.fr')) return json({resources:[]});
+    return route_.fulfill({status:404, body:'', headers:{'access-control-allow-origin':'*'}});
+  });
+
+  await page.addInitScript(()=>{
+    window.__spoken=[];
+    const synth={ speak:u=>window.__spoken.push(u.text), cancel(){}, getVoices:()=>[], onvoiceschanged:null };
+    Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
+    window.SpeechSynthesisUtterance=function(t){this.text=t;};
+  });
+
+  await page.goto('file://'+HTML);
+  await page.waitForTimeout(3000);
+  const out={};
+  await page.evaluate(()=>routeTo(47.4806,-0.5600,'Gare Saint-Laud'));
+  await page.waitForTimeout(3000);
+  out.hist1=await page.evaluate(()=>hist.map(h=>[h.name,h.n,h.v]));
+  out.starBefore=await page.evaluate(()=>document.getElementById('destFavBtn').textContent);
+  await page.click('#destFavBtn');
+  out.starAfter=await page.evaluate(()=>document.getElementById('destFavBtn').textContent);
+  out.favs=await page.evaluate(()=>favs.map(f=>f.name));
+  out.markers=await page.evaluate(()=>document.querySelectorAll('.fav-pin').length);
+  await page.evaluate(()=>{ addFavorite('Domicile',47.4784,-0.5632); addFavorite('Cabinet médecin',47.49,-0.55); });
+  await page.evaluate(()=>routeTo(47.4790,-0.5610,'Pharmacie du centre'));
+  await page.waitForTimeout(2500);
+  await page.evaluate(()=>{ switchTab('map'); showPlacesTab('fav'); });
+  await page.screenshot({path:'shot_'+TAG+'_fav.png'});
+  await page.evaluate(()=>showPlacesTab('hist'));
+  await page.screenshot({path:'shot_'+TAG+'_hist.png'});
+  // suggestions focus champ destination vide
+  await page.evaluate(()=>{ clearAddressField('dest'); });
+  await page.waitForTimeout(500);
+  out.sugg=await page.evaluate(()=>[...document.querySelectorAll('#suggestionsBox .sug-item')].map(b=>b.querySelector('.sug-title').textContent+' | '+b.querySelector('.sug-sub').textContent));
+  await page.screenshot({path:'shot_'+TAG+'_sug.png'});
+  // clic sur un favori du panneau → route
+  await page.evaluate(()=>{ document.getElementById('destInput').blur(); showPlacesTab('fav'); });
+  await page.click('#placesBody .place-row:first-child [data-act=go]');
+  await page.waitForTimeout(2500);
+  out.dest=await page.evaluate(()=>selectedDest && selectedDest.name);
+  // arrivée simulée ne compte pas ; reload → persistance
+  await page.reload(); await page.waitForTimeout(2500);
+  out.persist=await page.evaluate(()=>[favs.length,hist.length,document.querySelectorAll('.fav-pin').length]);
+  // menu carte
+  await page.evaluate(()=>openMapMenu({lat:47.48,lng:-0.56}));
+  out.menu=await page.evaluate(()=>!!document.querySelector('.map-menu'));
+  await page.evaluate(()=>mapMenuFav(47.48,-0.56));
+  out.rename=await page.evaluate(()=>!!document.querySelector('#placesBody .place-edit'));
+  await page.screenshot({path:'shot_'+TAG+'_rename.png'});
+  // raccourci F
+  console.log(JSON.stringify(out));
+  console.log('ERRORS',errors);
+  await browser.close();
+})();

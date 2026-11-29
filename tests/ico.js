@@ -1,0 +1,11 @@
+const { chromium } = require('playwright'); const path=require('path');
+const HTML=path.resolve('../gps-pmr.html'), ML=path.resolve('node_modules/maplibre-gl/dist/maplibre-gl.js'), MLCSS=path.resolve('node_modules/maplibre-gl/dist/maplibre-gl.css');
+(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const p=await (await b.newContext({viewport:{width:1000,height:500},deviceScaleFactor:2})).newPage();
+await p.route('**/*',r=>{const u=r.request().url(); if(u.startsWith('file://'))return r.continue();
+ if(u.includes('maplibre-gl.js'))return r.fulfill({path:ML,contentType:'application/javascript'});
+ if(u.includes('maplibre-gl.css'))return r.fulfill({path:MLCSS,contentType:'text/css'});
+ if(u.includes('openfreemap'))return r.fulfill({contentType:'application/json',body:JSON.stringify({version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#eee'}}]})});
+ return r.fulfill({status:404,body:''});});
+await p.goto('file://'+HTML); await p.waitForTimeout(2500);
+await p.screenshot({path:'shot_ico.png',clip:{x:300,y:0,width:700,height:80}}); await b.close();})();

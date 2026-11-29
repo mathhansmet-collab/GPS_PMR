@@ -5284,7 +5284,7 @@
     }
 
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register("sw.js", { scope: "./", updateViaCache: "none" }).then(() => setTimeout(updateOfflineStatus, 1500)).catch(() => {});
+      navigator.serviceWorker.register("sw.js", { scope: "./", updateViaCache: "none" }).then(() => { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {} setTimeout(updateOfflineStatus, 1500); }).catch(() => {});
       navigator.serviceWorker.addEventListener("controllerchange", updateOfflineStatus);
     }
 
