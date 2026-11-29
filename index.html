@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
+  <!-- Politique de sécurité : pas de plugins, pas de <base> détourné, formulaires vers soi-même ; scripts seulement de l'appli (+ CDN de secours) ; réseau en HTTPS uniquement -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: blob: data: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'self' https:; media-src 'self' blob: data: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -1456,12 +1458,17 @@
     .legend .leg-fold { position: sticky; bottom: -2px; background: var(--card2); z-index: 1; }
 
   .tb-adv{margin-top:6px}.tb-adv>summary{cursor:pointer;font-weight:700;padding-left:10px;padding-right:10px}
+  #mapSnap{display:none;position:absolute;inset:0;z-index:2;pointer-events:none;background:#fafaf9 center/100% 100% no-repeat;transition:opacity .25s}#mapSnap.on{display:block}#mapSnap.out{opacity:0}
   #diagBox{position:fixed;left:8px;bottom:8px;z-index:99999;max-width:min(92vw,420px);max-height:55vh;max-height:55dvh;overflow:auto;background:rgba(15,23,42,.94);color:#e2e8f0;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:12px;border:1px solid #475569;white-space:pre-wrap;word-break:break-word}
   #diagBox button{font:inherit;min-height:32px;margin:6px 6px 0 0;padding:0 10px;border-radius:8px;border:1px solid #64748b;background:#1e293b;color:#f1f5f9;cursor:pointer}
 </style>
 </head>
 <body>
-  <div id="map" role="region" aria-label="Carte interactive GPS PMR"></div>
+  <div id="map" role="region" aria-label="Carte interactive GPS PMR"><div id="mapSnap" aria-hidden="true"></div></div>
+  <script>/* Rechargement instantané : dernière image de la carte affichée dès le premier rendu (retirée dès que la vraie carte est prête) */
+  (function(){try{var s=JSON.parse(localStorage.getItem("gps_pmr_snap_v1")||"null"),c=JSON.parse(localStorage.getItem("gps_pmr_cam_v1")||"null"),d=document.getElementById("mapSnap");
+  if(!s||!c||!d||location.search.indexOf("suivi")>-1||Date.now()-s.t>6048e5||Math.abs(s.w-innerWidth)>2||Math.abs(s.h-innerHeight)>2||s.r!==(window.devicePixelRatio||1)||Math.abs(s.c[0]-c.c[0])>1e-6||Math.abs(s.c[1]-c.c[1])>1e-6||Math.abs(s.z-c.z)>1e-3)return;
+  d.style.backgroundImage="url("+s.i+")";d.className="on";window.__snap=1}catch(e){}})();</script>
 
   <!-- HUD de guidage (visible seulement en mode navigation) -->
   <div id="navHud" class="nav-hud" role="status" aria-live="polite">
@@ -1656,14 +1663,14 @@
       <div class="tb-menu" id="tbMenu" role="group" aria-label="Options d'affichage">
         <p class="tb-sec" aria-hidden="true">Ergonomie</p>
         <button id="gloveBtn" class="pill-bar" onclick="gloveToggle()" aria-pressed="false" aria-label="Mode gants ou mitaines" title="Mode gants / mitaines"><span class="ico">🧤</span><span class="lbl">Gants</span></button>
-        <button id="largeModeBtn" class="pill-bar" onclick="toggleLargeMode()" aria-pressed="false" aria-label="Activer le mode gros boutons et grand texte" title="Grand format (L)"><span class="ico">👁️</span><span class="lbl">Grand format</span></button>
+        <button id="largeModeBtn" class="pill-bar" onclick="toggleLargeMode()" aria-pressed="false" aria-label="Grand format : activer le mode gros boutons et grand texte" title="Grand format (L)"><span class="ico">👁️</span><span class="lbl">Grand format</span></button>
         <button id="hcBtn" class="pill-bar" onclick="hcToggle()" aria-pressed="false" aria-label="Contraste élevé" title="Contraste élevé"><span class="ico">🌗</span><span class="lbl">Contraste élevé</span></button>
-        <button id="comfortBtn" class="pill-bar" onclick="openComfort()" aria-label="Confort et accessibilité : texte, contraste, une main, mode simple" title="Confort & accessibilité"><span class="ico">🧩</span><span class="lbl">Confort visuel</span></button>
+        <button id="comfortBtn" class="pill-bar" onclick="openComfort()" aria-label="Confort visuel : texte, contraste, une main, mode simple" title="Confort & accessibilité"><span class="ico">🧩</span><span class="lbl">Confort visuel</span></button>
         <button id="av3dBtn" class="pill-bar" onclick="av3dToggle()" aria-pressed="true" aria-label="Avatar 3D pendant le guidage" title="Avatar 3D"><span class="ico">🧍</span><span class="lbl">Avatar 3D</span></button>
         <p class="tb-sec" aria-hidden="true">Affichage</p>
-        <button id="darkModeBtn" class="pill-bar" onclick="toggleDarkMode()" aria-pressed="false" aria-label="Basculer entre mode jour et mode nuit" title="Jour / Nuit (N)"><span class="ico">🌓</span><span class="lbl">Jour / Nuit</span></button>
+        <button id="darkModeBtn" class="pill-bar" onclick="toggleDarkMode()" aria-pressed="false" aria-label="Jour / Nuit : basculer entre mode jour et mode nuit" title="Jour / Nuit (N)"><span class="ico">🌓</span><span class="lbl">Jour / Nuit</span></button>
         <button id="ecoBtn" class="pill-bar" onclick="toggleEcoGlass()" aria-pressed="false" aria-label="Mode éco-batterie : verre sombre sans flou" title="Éco-batterie (verre OLED sans flou)"><span class="ico">🔋</span><span class="lbl">Éco</span></button>
-        <button id="mapContrastBtn" class="pill-bar" onclick="mapContrastToggle()" aria-pressed="true" aria-label="Fond de carte haute lisibilité" title="Fond de carte haute lisibilité (parcs, eau, trottoirs, bâtiments, noms de rues)"><span class="ico">🗺️</span><span class="lbl">Fond de carte contrasté</span></button>
+        <button id="mapContrastBtn" class="pill-bar" onclick="mapContrastToggle()" aria-pressed="true" aria-label="Fond de carte contrasté : haute lisibilité" title="Fond de carte haute lisibilité (parcs, eau, trottoirs, bâtiments, noms de rues)"><span class="ico">🗺️</span><span class="lbl">Fond de carte contrasté</span></button>
         <button class="pill-bar" onclick="refreshCurrentZone(true)" aria-label="Actualiser les lieux de cette zone" title="Actualiser la zone (R)"><span class="ico">🔄</span><span class="lbl">Cette zone</span></button>
         <p class="tb-sec" aria-hidden="true">Application</p>
         <button id="installBtn" class="pill-bar install-btn" onclick="installApp()" aria-label="Installer l'application sur cet appareil" title="Installer l'application"><span class="ico">📲</span><span class="lbl">Installer</span></button>
@@ -1671,6 +1678,7 @@
         <button id="helpBtn" class="pill-bar" onclick="openTuto()" aria-label="Aide : comment utiliser l'application" title="Aide / tutoriel"><span class="ico">❓</span><span class="lbl">Aide</span></button>
         <button class="pill-bar" onclick="openHelp()" aria-label="Aide et raccourcis clavier" title="Raccourcis (?)"><span class="ico">⌨️</span><span class="lbl">Raccourcis clavier</span></button>
         <details id="advSettings" class="tb-adv"><summary>Avancé</summary>
+          <button id="dataBtn" class="pill-bar" onclick="openMyData()" aria-label="Mes données : voir, exporter ou effacer ce qui est enregistré sur cet appareil" title="Mes données"><span class="ico">🔒</span><span class="lbl">Mes données</span></button>
           <button id="diagBtn" class="pill-bar" onclick="DiagPanel.toggle()" aria-label="Afficher le diagnostic technique (images par seconde, mémoire, erreurs)" title="Diagnostic technique"><span class="ico">🩺</span><span class="lbl">Diagnostic technique</span></button>
         </details>
       </div>
@@ -2470,15 +2478,60 @@
     let dirAccess = "all";
     let mapEventsBound = false;
 
+    // Caméra de départ : dernière vue de la carte (sinon dernière position connue, sinon Angers) — la carte naît au bon endroit, sans second chargement de tuiles
+    const START_CAM = (() => {
+      try {
+        if (VIEWER_ID) return null;
+        const c = JSON.parse(localStorage.getItem("gps_pmr_cam_v1") || "null");
+        if (c && Array.isArray(c.c) && isFinite(c.c[0]) && isFinite(c.c[1]) && isFinite(c.z) && c.c[1] > 20 && c.c[1] < 60 && c.c[0] > -20 && c.c[0] < 30 && c.z >= 3 && c.z <= 20) return c;
+        const lp = JSON.parse(localStorage.getItem("gps_pmr_lastpos") || "null");
+        if (lp && isFinite(lp.lat) && isFinite(lp.lon) && Date.now() - lp.ts < 14 * 864e5) return { c: [lp.lon, lp.lat], z: 14.8, lp: true };
+      } catch {}
+      return null;
+    })();
     const map = new maplibregl.Map({
       container: "map",
       style: MAP_CLEAR_STYLE,
-      center: DEFAULT_CENTER,
-      zoom: 14,
+      center: START_CAM ? START_CAM.c : DEFAULT_CENTER,
+      zoom: START_CAM ? START_CAM.z : 14,
       antialias: !(window.matchMedia && matchMedia("(pointer: coarse)").matches),   // inutile (et coûteux) sur écran tactile dense
       maxTileCacheSize: 600, fadeDuration: 150,
       locale: { "NavigationControl.ZoomIn": "Zoom avant", "NavigationControl.ZoomOut": "Zoom arrière", "NavigationControl.ResetBearing": "Remettre le nord en haut" }
     });
+    // ── Rechargement instantané : mémorisation de la vue et d'une image de la carte ──
+    (() => {
+      const snapEl = document.getElementById("mapSnap");
+      let gone = false, tSnap = 0;
+      const drop = () => { if (gone) return; gone = true; if (!snapEl) return; snapEl.classList.add("out"); setTimeout(() => snapEl.remove(), 320); };
+      if (snapEl && window.__snap) {
+        map.once("idle", () => setTimeout(drop, 120));
+        map.on("move", () => { const c = map.getCenter(); if (START_CAM && (Math.abs(c.lng - START_CAM.c[0]) > 1e-5 || Math.abs(c.lat - START_CAM.c[1]) > 1e-5 || Math.abs(map.getZoom() - START_CAM.z) > 0.01 || Math.abs(map.getPitch()) > 1)) drop(); });   // la vue a bougé : l'image ne correspond plus
+        setTimeout(drop, 6000);                    // filet de sécurité (réseau coupé, carte sans fin de chargement)
+      } else if (snapEl) snapEl.remove();
+      if (VIEWER_ID) return;
+      const flat = () => Math.abs(map.getPitch()) < 1 && Math.abs(map.getBearing()) < 1;
+      const saveCam = () => { try { if (isNavigating) return; const c = map.getCenter(); localStorage.setItem("gps_pmr_cam_v1", JSON.stringify({ c: [+c.lng.toFixed(6), +c.lat.toFixed(6)], z: +map.getZoom().toFixed(3), t: Date.now() })); } catch {} };
+      map.on("moveend", saveCam);
+      map.on("idle", () => {
+        clearTimeout(tSnap);
+        tSnap = setTimeout(() => {
+          if (document.hidden || isNavigating || !flat() || !map.loaded()) return;
+          saveCam();
+          map.once("render", () => {                                     // le tampon WebGL n'est lisible que pendant le rendu
+            try {
+              const cv = map.getCanvas(), sc = Math.min(1, 900 / cv.width), t = document.createElement("canvas");
+              t.width = Math.round(cv.width * sc); t.height = Math.round(cv.height * sc);
+              t.getContext("2d").drawImage(cv, 0, 0, t.width, t.height);
+              const img = t.toDataURL("image/jpeg", 0.6), c = map.getCenter();
+              if (img.length > 450000) return;
+              localStorage.setItem("gps_pmr_snap_v1", JSON.stringify({ i: img, w: innerWidth, h: innerHeight, r: window.devicePixelRatio || 1, c: [+c.lng.toFixed(6), +c.lat.toFixed(6)], z: +map.getZoom().toFixed(3), t: Date.now() }));
+            } catch {}
+          });
+          map.triggerRepaint();
+        }, 1500);
+      });
+      addEventListener("pagehide", saveCam);
+    })();
     // Hors ligne au tout premier lancement (style jamais en cache) : style local de repli, puis retour au fond de plan dès que le réseau revient
     let mapOnLocalStyle = false;
     map.on("error", e => {
@@ -4319,7 +4372,7 @@
               return {
                 name: erp.nom, lat: coords ? coords[1] : null, lon: coords ? coords[0] : null,
                 activite: erp.activite?.nom || "", address: erp.adresse || communeName,
-                web_url: erp.web_url || (erp.uuid ? `https://acceslibre.beta.gouv.fr/uuid/${erp.uuid}/` : null), raw: erp
+                web_url: erp.web_url || (erp.uuid ? `https://acceslibre.beta.gouv.fr/uuid/${erp.uuid}/` : null), chk: String(erp.updated_at || "").slice(0, 10), raw: erp
               };
             });
             acceslibreCommuneCache.set(cacheKey, mapped);
@@ -4369,7 +4422,7 @@
               name: row.name, lat: Number(row.latitude), lon: Number(row.longitude),
               activite: row.activite || "",
               address: [row.numero, row.voie, row.postal_code, row.commune].filter(Boolean).join(" ") || communeName,
-              web_url: row.web_url || (row.id ? `https://acceslibre.beta.gouv.fr/uuid/${row.id}/` : null), raw: row
+              web_url: row.web_url || (row.id ? `https://acceslibre.beta.gouv.fr/uuid/${row.id}/` : null), chk: String(row.updated_at || row.date_maj || "").slice(0, 10), raw: row
             }));
             acceslibreCommuneCache.set(cacheKey, mapped);
             statusEl.textContent = `✅ Accèslibre (${communeName}) : ${mapped.length} fiches officielles.`;
@@ -5760,7 +5813,7 @@
       try {                                              // dernière position connue : on charge la zone sans attendre le GPS
         const lp = JSON.parse(localStorage.getItem("gps_pmr_lastpos") || "null");
         if (lp && isFinite(lp.lat) && isFinite(lp.lon) && Date.now() - lp.ts < 14 * 864e5 && !VIEWER_ID) {
-          map.jumpTo({ center: [lp.lon, lp.lat], zoom: 14.8 });
+          if (!START_CAM || START_CAM.lp) map.jumpTo({ center: [lp.lon, lp.lat], zoom: 14.8 });     // la carte est déjà à sa dernière vue : pas de saut
           loadZoneData(lp.lat, lp.lon, false);
         }
       } catch {}
@@ -6065,7 +6118,7 @@
         dm.setAttribute("aria-pressed", String(night));
         const ic = dm.querySelector(".ico"); if (ic) ic.textContent = night ? "🌙" : "☀️";
         dm.title = (night ? "Mode nuit actif" : "Mode jour actif") + " — cliquer pour basculer (N)";
-        dm.setAttribute("aria-label", night ? "Mode nuit actif. Passer en mode jour" : "Mode jour actif. Passer en mode nuit");
+        dm.setAttribute("aria-label", night ? "Jour / Nuit : mode nuit actif, passer en mode jour" : "Jour / Nuit : mode jour actif, passer en mode nuit");
       }
       const b = document.getElementById("hudNight");
       if (b) { b.textContent = night ? "☀️" : "🌙"; b.setAttribute("aria-pressed", String(night)); }
@@ -6121,6 +6174,7 @@
           if (prof.access !== "unknown") { existing.access = prof.access; existing.accessLabel = prof.accessLabel; }
           existing.isAcceslibre = true;
           existing.webUrl = item.web_url;
+          if (item.chk && !existing.chk) existing.chk = item.chk;
           if (prof.toiletsPMR) existing.toiletsPMR = prof.toiletsPMR;
           existing.features = Array.from(new Set([...(existing.features || []), ...prof.features]));
           existing.al = mergeAl(existing.al, prof.al);
@@ -6135,7 +6189,7 @@
             access: prof.access, accessLabel: prof.accessLabel,
             details: item.activite || "Établissement Accèslibre",
             toiletsPMR: prof.toiletsPMR, features: prof.features, al: prof.al, hours: "",
-            isAcceslibre: true, isCommunityVerified: false, webUrl: item.web_url
+            isAcceslibre: true, isCommunityVerified: false, webUrl: item.web_url, chk: item.chk || ""
           };
           merged.push(np);
           addToGrid(np);
@@ -6619,7 +6673,8 @@
             details: [typeLabel, toiletNote, t["wheelchair:description"]].filter(Boolean).join(" • "),
             toiletsPMR: cat === "toilet" ? "yes" : toiletsPMR,
             features: toiletsPMR === "yes" ? ["🚻 WC PMR"] : [],
-            isAcceslibre: false, isCommunityVerified: false, webUrl: null
+            isAcceslibre: false, isCommunityVerified: false, webUrl: null,
+            chk: String(t["check_date:wheelchair"] || t["check_date"] || "").slice(0, 10)          // dernière vérification connue (étiquettes OSM)
           });
         }
       }
@@ -6688,7 +6743,7 @@
         // Aucune valeur « undefined » : elle corrompt les tuiles vectorielles quand la source est regroupée (cluster)
         id: p.id ?? "", cat: p.cat ?? "", name: p.name ?? "", address: p.address || "", lat: p.lat, lon: p.lon,
         access: p.access ?? "", accessLabel: p.accessLabel ?? "", details: p.details || "",
-        isAcceslibre: !!p.isAcceslibre, isCommunityVerified: !!p.isCommunityVerified, webUrl: p.webUrl || "",
+        isAcceslibre: !!p.isAcceslibre, isCommunityVerified: !!p.isCommunityVerified, webUrl: p.webUrl || "", chk: p.chk || "",
         featuresJSON: JSON.stringify(p.features || []), hours: p.hours || "", alJSON: JSON.stringify(p.al || {}), color, strokeColor,
         icon: poiIconSafe(p.cat, p.access)
       };
@@ -10525,6 +10580,14 @@
     renderTrip(); battInit(); renderPacks();
     tripDrawMarkers();
     window.addEventListener("online", () => { try { renderPacks(); } catch {} });
+    // Coupure de réseau : si aucun pack ville n'est téléchargé, on explique (une fois par session) comment se préparer
+    let _offHint = false;
+    async function offlineHint() {
+      if (_offHint) return; _offHint = true;
+      try { if (!(await packList()).length) navToast("📴 Hors ligne. Astuce : téléchargez un pack ville (Options › Hors ligne) tant que vous avez du réseau : lieux, arrêts et carte restent disponibles.", 10000); } catch {}
+    }
+    window.addEventListener("offline", () => { if (!isNavigating) offlineHint(); });
+    window.addEventListener("online", () => { try { setStatus("✅ Connexion rétablie.", "ok"); } catch {} });
 
     // =====================================================================================
     // SAISIE VOCALE : analyse de la phrase dite (« de la gare à la mairie », « aller à la pharmacie »…)
@@ -11120,7 +11183,7 @@
         sendWatchGuidanceNotification("➡️ Étape suivante", txt, "gps-pmr-step");
       }
     }
-    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "watch-action") watchAction(d.action); });
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "watch-action") watchAction(d.action); if (d.type === "APP_UPDATE_READY") { try { setStatus("🔄 Nouvelle version prête : rechargez la page pour l'activer.", "info"); } catch {} } });
     // Bouton « Tester alerte montre »
     async function testWatchAlert() {
       try { const d = wEl("helpDlg"); if (d && d.open) d.close(); } catch {}
@@ -13599,6 +13662,13 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     // ---------- Fiche d'accessibilité d'un lieu + « Cet accès est faux » ----------
     const CORR_KEY = "gps_pmr_corrections_v1";
     const readCorr = () => { try { return JSON.parse(localStorage.getItem(CORR_KEY) || "{}") || {}; } catch { return {}; } };
+    // Âge de l'information : une donnée ancienne ou non datée est signalée « à vérifier sur place »
+    function placeFreshHTML(p) {
+      const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(String(p.chk || ""));
+      if (!m) return `<div class="sub" data-fresh="unknown">📅 Date de vérification inconnue — à confirmer sur place si possible.</div>`;
+      const d = new Date(+m[1], +m[2] - 1, +(m[3] || 1)), months = (Date.now() - d.getTime()) / 2629800000, txt = d.toLocaleDateString("fr-FR", m[3] ? { day: "numeric", month: "long", year: "numeric" } : { month: "long", year: "numeric" });
+      return months > 24 ? `<div class="sub" data-fresh="old" style="color:#c96a00;font-weight:700;">⚠️ Information ancienne (vérifiée en ${escapeHTML(txt)}) — à vérifier sur place.</div>` : `<div class="sub" data-fresh="ok">📅 Vérifié en ${escapeHTML(txt)}.</div>`;
+    }
     function placeSheetHTML(p) {
       const al = p.al || {}, feats = (p.features || []).join(" ").toLowerCase(), wc = getWc();
       const row = (ico, lab, st, txt) => `<div class="ps-row"><span>${ico} ${lab}</span><b class="ps-${st}">${txt}</b></div>`;
@@ -13611,6 +13681,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         <div class="sub" style="font-weight:700;margin-bottom:3px;">♿ FICHE D'ACCESSIBILITÉ</div>
         ${row("📐", "Entrée de plain-pied", flat[0], flat[1])}${row("🚪", "Largeur de porte", door[0], door[1])}${row("🚻", "Toilettes PMR", wcr[0], wcr[1])}${row("🛗", "Ascenseur", lift[0], lift[1])}
         <div class="sub">Source : ${p.isAcceslibre ? "Accèslibre" : "OpenStreetMap / usagers"} — « Non renseigné » ne veut pas dire « non ».</div>
+        ${placeFreshHTML(p)}
         ${c ? `<div class="sub" style="color:#c96a00;font-weight:700;">⚠️ Vous avez signalé cette fiche comme inexacte (${escapeHTML(c.items.join(", "))}).</div>` : ""}
         <button class="fix-btn" type="button" style="width:100%;margin-top:4px;">⚠️ Cet accès est faux</button></div>`;
     }
@@ -13820,38 +13891,29 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       initGeolocation();
     });
 
-    // ── Diagnostic technique (réglages › Avancé, ou ?diag=1) : 100 % local, rien n'est envoyé ──
-    const DiagPanel = (() => {
-      let box = null, raf = 0, timer = 0, frames = 0, t0 = 0, fps = 0, longMax = 0, longN = 0, po = null;
-      const errs = [];
-      const push = m => { errs.push(new Date().toLocaleTimeString("fr-FR") + " " + String(m).slice(0, 200)); if (errs.length > 15) errs.shift(); };
+    // ── Outils techniques (réglages › Avancé) : l'interface est dans tools.js, chargé seulement au premier usage ──
+    // Ici : uniquement la collecte (erreurs, tâches longues), pour que le diagnostic ouvert plus tard connaisse ce qui s'est passé avant.
+    const PmrToolsLoader = (() => {
+      const D = window.__pmrDiag = { errs: [], longN: 0, longMax: 0, getMap: () => map };
+      const push = m => { D.errs.push(new Date().toLocaleTimeString("fr-FR") + " " + String(m).slice(0, 200)); if (D.errs.length > 15) D.errs.shift(); };
       window.addEventListener("error", e => push("erreur: " + (e.message || e)));
       window.addEventListener("unhandledrejection", e => push("promesse: " + ((e.reason && e.reason.message) || e.reason)));
-      try { po = new PerformanceObserver(l => l.getEntries().forEach(e => { longN++; if (e.duration > longMax) longMax = e.duration; })); po.observe({ type: "longtask", buffered: true }); } catch {}
-      const tick = t => { frames++; if (!t0) t0 = t; if (t - t0 >= 1000) { fps = Math.round(frames * 1000 / (t - t0)); frames = 0; t0 = t; } raf = requestAnimationFrame(tick); };
-      async function render() {
-        if (!box) return;
-        const m = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + " Mo" : "n/d";
-        let st = "n/d"; try { const e = await navigator.storage.estimate(); st = Math.round(e.usage / 1048576) + " Mo / " + Math.round(e.quota / 1048576) + " Mo"; } catch {}
-        const nav = performance.getEntriesByType("navigation")[0];
-        const build = (document.querySelector('meta[name="gps-pmr-build"]') || {}).content || "source";
-        const mp = window.map ? `zoom ${map.getZoom().toFixed(1)} · pitch ${Math.round(map.getPitch())}° · ${map.getStyle() ? map.getStyle().layers.length : 0} couches` : "carte: n/d";
-        box.firstChild.textContent = `Diagnostic · build ${build}\nimages/s: ${fps}\ntas JS: ${m}\nstockage: ${st}\ntâches longues: ${longN} (max ${Math.round(longMax)} ms)\nchargement: ${nav ? Math.round(nav.domContentLoadedEventEnd) + " ms (DCL)" : "n/d"}\n${mp}\nréseau: ${navigator.onLine ? "en ligne" : "hors ligne"} · SW: ${navigator.serviceWorker && navigator.serviceWorker.controller ? "actif" : "inactif"}\nerreurs (${errs.length}):\n${errs.join("\n") || "aucune"}`;
-      }
-      function open() {
-        if (box) return;
-        box = document.createElement("div"); box.id = "diagBox"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Diagnostic technique");
-        box.appendChild(document.createTextNode(""));
-        const c = document.createElement("button"); c.textContent = "Copier"; c.onclick = () => { try { navigator.clipboard.writeText(box.firstChild.textContent); } catch {} };
-        const x = document.createElement("button"); x.textContent = "Fermer"; x.onclick = close;
-        box.append(c, x); document.body.appendChild(box);
-        t0 = 0; frames = 0; raf = requestAnimationFrame(tick); timer = setInterval(render, 1000); render();
-      }
-      function close() { if (!box) return; cancelAnimationFrame(raf); clearInterval(timer); box.remove(); box = null; }
-      function toggle() { box ? close() : open(); }
-      if (/[?&]diag=1\b/.test(location.search)) window.addEventListener("load", () => setTimeout(open, 500));
-      return { open, close, toggle, isOpen: () => !!box, errors: () => errs.slice() };
+      try { new PerformanceObserver(l => l.getEntries().forEach(e => { D.longN++; if (e.duration > D.longMax) D.longMax = e.duration; })).observe({ type: "longtask", buffered: true }); } catch {}
+      let p = null;
+      const load = () => window.PmrTools ? Promise.resolve(window.PmrTools) : (p = p || new Promise((ok, ko) => {
+        const s = document.createElement("script"); s.src = "tools.js"; s.onload = () => ok(window.PmrTools); s.onerror = () => { p = null; ko(new Error("tools.js")); }; document.head.appendChild(s);
+      }));
+      return { load };
     })();
+    const DiagPanel = {
+      toggle: () => PmrToolsLoader.load().then(t => t.diag.toggle()).catch(() => { try { setStatus("Outil indisponible hors ligne tant qu'il n'a pas été ouvert une fois en ligne.", "info"); } catch {} }),
+      open: () => PmrToolsLoader.load().then(t => t.diag.open()),
+      close: () => { if (window.PmrTools) window.PmrTools.diag.close(); },
+      isOpen: () => !!document.getElementById("diagBox"),
+      errors: () => window.__pmrDiag.errs.slice()
+    };
+    function openMyData() { PmrToolsLoader.load().then(t => t.data.open()).catch(() => { try { setStatus("Outil indisponible hors ligne tant qu'il n'a pas été ouvert une fois en ligne.", "info"); } catch {} }); }
+    if (/[?&]diag=1\b/.test(location.search)) window.addEventListener("load", () => setTimeout(() => DiagPanel.open(), 500));
   </script>
 </body>
 </html>

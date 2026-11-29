@@ -1,4 +1,4 @@
-// sw.js — GPS PMR (PWA) · v16 (cache applicatif gps-pmr-app-v20)
+// sw.js — GPS PMR (PWA) · v16 (cache applicatif gps-pmr-app-v21)
 // À placer À CÔTÉ de index.html (ex. https://<compte>.github.io/GPS_PMR/sw.js). Servi en HTTPS, portée = son dossier.
 //
 // Stratégies :
@@ -11,7 +11,7 @@
 // Les requêtes POST (Overpass, Valhalla, Supabase écriture) ne passent jamais par le cache ; l'application mémorise
 // elle-même lieux et dernier itinéraire (IndexedDB / localStorage).
 
-const APP_CACHE  = "gps-pmr-app-v20";
+const APP_CACHE  = "gps-pmr-app-v21";
 const TILE_CACHE = "gps-pmr-tiles-v1";
 const DATA_CACHE = "gps-pmr-data-v1";
 const MAX_TILES = 3000;   // = plafond du téléchargement de zone (sinon les premières tuiles d'un pack seraient effacées)
@@ -24,7 +24,7 @@ const NET_TIMEOUT_DATA = 7000;
 const LIBS = [
   // Three.js (avatar 3D) n'est plus préchargé : il est chargé à la demande puis gardé en cache (Cache-First, voir plus bas)
 ];
-const SHELL = ["./", "index.html", "accueil.html", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js", "vendor/maplibre/maplibre-gl.js", "vendor/maplibre/maplibre-gl.css", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
+const SHELL = ["./", "index.html", "accueil.html", "manifest.json", "data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js", "tools.js", "vendor/maplibre/maplibre-gl.js", "vendor/maplibre/maplibre-gl.css", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 
 const TILE_HOSTS = ["tiles.openfreemap.org", "tile.openstreetmap.org", "a.tile.openstreetmap.org", "b.tile.openstreetmap.org", "c.tile.openstreetmap.org",
   "basemaps.cartocdn.com", "tiles.basemaps.cartocdn.com", "a.basemaps.cartocdn.com", "b.basemaps.cartocdn.com", "c.basemaps.cartocdn.com", "d.basemaps.cartocdn.com"];
@@ -117,6 +117,29 @@ self.addEventListener("fetch", event => {
       const hit = await cache.match(req, { ignoreSearch: true });
       if (hit) return hit;
       try { const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res; } catch { return Response.error(); }
+    })());
+    return;
+  }
+
+  // 1-bis) Rechargement instantané : la page (navigation) et les fichiers à empreinte (app.<hash>.js, styles.<hash>.css) sont servis
+  //        tout de suite depuis le cache ; une copie fraîche est récupérée en arrière-plan pour le prochain lancement.
+  //        Sans copie en cache (premier lancement) : réseau comme avant.
+  if (url.origin === self.location.origin && (req.mode === "navigate" || /\/(app|styles)\.[0-9a-f]{10}\.(js|css)$/.test(url.pathname))) {
+    event.respondWith((async () => {
+      const cache = await caches.open(APP_CACHE);
+      const nav = req.mode === "navigate";
+      const hit = (await cache.match(req, nav ? { ignoreSearch: true } : undefined)) || (nav ? (await cache.match("index.html")) || (await cache.match("./")) : null);
+      const key = nav ? new Request(url.origin + url.pathname) : req;                        // une seule copie par page, quels que soient les paramètres
+      const refresh = fetch(req).then(async res => {
+        if (res && res.ok) {
+          const copy = res.clone(); await cache.put(key, copy);
+          // Page plus récente que celle servie : on prévient l'application (bandeau « rechargez »)
+          if (nav && hit) { const a = hit.headers.get("etag") || hit.headers.get("content-length"), b = res.headers.get("etag") || res.headers.get("content-length"); if (a && b && a !== b) { const ws = await self.clients.matchAll({ type: "window" }); ws.forEach(c => { try { c.postMessage({ type: "APP_UPDATE_READY" }); } catch {} }); } }
+        }
+        return res;
+      });
+      if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
+      try { return await refresh; } catch { return Response.error(); }
     })());
     return;
   }
