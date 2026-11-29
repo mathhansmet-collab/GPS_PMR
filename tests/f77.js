@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const http=require('http'), fs=require('fs'), path=require('path');
 const ROOT=process.env.WWW||'/tmp/bt/www', PORT=8824; let DELAY=0, EXTRA='';
 const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css'};
-const srv=http.createServer((q,r)=>{ const u=decodeURIComponent(q.url.split('?')[0]); const f=path.join(ROOT,u==='/'?'index.html':u); if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.statusCode=404;return r.end();} r.setHeader('content-type',T[path.extname(f)]||'application/octet-stream'); const body=fs.readFileSync(f); const go=()=>{ if(path.basename(f)==='index.html'&&EXTRA){ r.setHeader('etag','"x'+EXTRA.length+'"'); return r.end(body.toString()+EXTRA); } r.end(body); }; if(DELAY&&/index\.html|app\.|styles\./.test(f)) setTimeout(go,DELAY); else go(); }).listen(PORT);
+const srv=http.createServer((q,r)=>{ const u=decodeURIComponent(q.url.split('?')[0]); const f=path.join(ROOT,u==='/'?'index.html':u); if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.statusCode=404;return r.end();} r.setHeader('content-type',T[path.extname(f)]||'application/octet-stream'); const body=fs.readFileSync(f); const go=()=>{ if(path.basename(f)==='index.html'&&EXTRA){ r.setHeader('etag','"x'+EXTRA.length+'"'); return r.end(body.toString()+EXTRA); } r.end(body); }; if(DELAY&&/\.(html|js|css)$/.test(f)&&!/sw\.js$/.test(f)) setTimeout(go,DELAY); else go(); }).listen(PORT);
 let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefined?'':JSON.stringify(x));} else console.log('✅',m); };
 (async()=>{
   const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});

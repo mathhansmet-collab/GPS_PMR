@@ -16,19 +16,21 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <title>GPS PMR — France • Navigation & Pratiques PMR</title>
-  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <!-- Démarrage : connexions chaudes pour ce qui part tout de suite (fond de carte, lieux) ; DNS seul pour le reste (trop de connexions ouvertes d'avance ralentissent) -->
   <link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin />
   <link rel="preconnect" href="https://tiles.basemaps.cartocdn.com" crossorigin />
   <link rel="preconnect" href="https://overpass-api.de" crossorigin />
   <link rel="preconnect" href="https://data.angers.fr" crossorigin />
-  <link rel="preconnect" href="https://data.geopf.fr" crossorigin />
-  <link rel="preconnect" href="https://overpass.kumi.systems" crossorigin />
-  <link rel="preconnect" href="https://tabular-api.data.gouv.fr" crossorigin />
-  <link rel="preconnect" href="https://data.gouv.fr" crossorigin />
-  <link rel="preconnect" href="https://transport.data.gouv.fr" crossorigin />
-  <link rel="preconnect" href="https://overpass.private.coffee" crossorigin />
-  <link rel="preconnect" href="https://valhalla1.openstreetmap.de" crossorigin />
-  <link rel="preconnect" href="https://api.open-meteo.com" crossorigin />
+  <link rel="dns-prefetch" href="https://acceslibre.beta.gouv.fr" />
+  <link rel="dns-prefetch" href="https://geo.api.gouv.fr" />
+  <link rel="dns-prefetch" href="https://data.geopf.fr" />
+  <link rel="dns-prefetch" href="https://tabular-api.data.gouv.fr" />
+  <link rel="dns-prefetch" href="https://overpass.private.coffee" />
+  <link rel="dns-prefetch" href="https://overpass.kumi.systems" />
+  <link rel="dns-prefetch" href="https://valhalla1.openstreetmap.de" />
+  <link rel="dns-prefetch" href="https://api.open-meteo.com" />
+  <link rel="dns-prefetch" href="https://transport.data.gouv.fr" />
+  <link rel="preload" as="fetch" href="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" crossorigin />
   <!-- MapLibre embarqué (vendor/maplibre/, copié par prepare-web.mjs) : la carte démarre sans réseau. CDN seulement en dernier recours. -->
   <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
   <!-- Three.js (avatar 3D) : chargé à la demande par Navigation3DAvatar (vendor/three/, puis CDN) — plus au démarrage -->
@@ -11573,17 +11575,28 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       function push() { const src = map.getSource("pmr-live-data"); if (src) src.setData(collection()); listeners.forEach(fn => { try { fn(); } catch {} }); }
       function reclassify() { const s = pmrSettings(); store.forEach(f => { const p = f.properties; Object.assign(p, pmrClassify(p, s)); }); push(); }
 
-      const waysDone = new Set();
+      const waysDone = new Set(), staleBusy = new Set();
       async function osmPart(kind, i, j, opts) {
         const key = (kind === "w" ? "osmw/" : "osm/") + cellKey(i, j);
         const hit = await cacheGet(key, !navigator.onLine);
         if (hit) { merge(hit.feats); return { n: hit.feats.length, cached: true }; }
         if (!navigator.onLine) return { n: 0, offline: true };
         const b = cellBox(i, j), sig = opts && opts.signal;
-        const feats = await pmrOverpass(kind === "w" ? pmrOverpassQLWays(b) : pmrOverpassQLPoints(b), pmrSettings(), sig, kind === "w" ? 25000 : 12000);
-        merge(feats);
-        await cachePut(key, feats, opts && opts.pack);
-        if (!(opts && opts.pack)) lruTrim();
+        const fetchFresh = async () => {
+          const feats = await pmrOverpass(kind === "w" ? pmrOverpassQLWays(b) : pmrOverpassQLPoints(b), pmrSettings(), sig, kind === "w" ? 25000 : 12000);
+          merge(feats);
+          await cachePut(key, feats, opts && opts.pack);
+          if (!(opts && opts.pack)) lruTrim();
+          return feats;
+        };
+        // Copie périmée (plus de 24 h) : affichée tout de suite, rafraîchie en arrière-plan — jamais d'attente sur un serveur Overpass lent
+        const old = !(opts && opts.force) ? await cacheGet(key, true) : null;
+        if (old && old.feats && old.feats.length) {
+          merge(old.feats);
+          if (!staleBusy.has(key)) { staleBusy.add(key); fetchFresh().then(() => push()).catch(() => {}).finally(() => staleBusy.delete(key)); }
+          return { n: old.feats.length, cached: true, stale: true };
+        }
+        const feats = await fetchFresh();
         return { n: feats.length };
       }
       async function osmCell(i, j, opts) {
@@ -11609,6 +11622,12 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
             if (hit) { merge(hit.feats); out[name] = { ok: true, n: hit.feats.length, cached: true }; return; }
             if (!navigator.onLine) { out[name] = { ok: false, err: "hors ligne" }; return; }
             const rid = PMR_CFG.resources[name];
+            const old = !(opts && opts.force) ? await cacheGet(key, true) : null;          // copie périmée : affichée tout de suite, mise à jour derrière
+            if (old && old.feats && old.feats.length && name !== "pan") {
+              merge(old.feats); out[name] = { ok: true, n: old.feats.length, cached: true, stale: true };
+              if (!staleBusy.has(key)) { staleBusy.add(key); (async () => { try { const res = await pmrTabularBbox(rid, b, name === "acceslibre" ? 6 : 4, opts && opts.signal); const f = pmrRowsToFeatures(srcId, kind, res, s); merge(f); await cachePut(key, f, opts && opts.pack); push(); } catch {} finally { staleBusy.delete(key); } })(); }
+              return;
+            }
             const res = await pmrTabularBbox(rid, b, name === "acceslibre" ? 6 : 4, opts && opts.signal);
             let feats = pmrRowsToFeatures(srcId, kind, res, s);
             if (name === "pan") {                    // le fichier PAN n'a pas de champ d'accessibilité documenté : on ne garde que s'il en a un
@@ -13334,9 +13353,12 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
       }).catch(e => { dbp = null; throw e; }));
       const req = (db, mode, fn) => new Promise((res, rej) => { const tx = db.transaction("zones", mode), r = fn(tx.objectStore("zones")); tx.oncomplete = () => res(r && r.result); tx.onerror = tx.onabort = () => rej(tx.error); });
+      const pre = new Map();                       // lectures lancées dès le démarrage (la zone de la dernière vue est prête avant même d'être demandée)
+      function preload(keys) { keys.forEach(k => { if (!pre.has(k)) pre.set(k, open().then(db => req(db, "readonly", s => s.get(k))).catch(() => null)); }); }
       async function get(key, maxMs) {
-        const work = open().then(db => req(db, "readonly", s => s.get(key)));
-        const r = await Promise.race([work, new Promise(r => setTimeout(() => r(null), maxMs || 80))]);
+        const work = pre.get(key) || open().then(db => req(db, "readonly", s => s.get(key)));
+        pre.delete(key);                           // la copie vivante est ensuite en mémoire (zoneMemoryCache)
+        const r = await Promise.race([work, new Promise(r => setTimeout(() => r(null), Math.max(maxMs || 0, 250)))]);   // base froide : 250 ms au plus avant d'aller au réseau
         return r && r.osmPlaces ? r : null;
       }
       async function put(key, entry) {
@@ -13347,8 +13369,15 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
           if (all.length > MAX) { const old = all.sort((a, b) => a.ts - b.ts).slice(0, all.length - MAX); await req(db, "readwrite", s => { old.forEach(o => s.delete(o.key)); }); }
         } catch {}
       }
-      return { get, put, warm: () => open().catch(() => {}) };
+      return { get, put, preload, warm: () => open().catch(() => {}) };
     })();
+    // Zone de la dernière vue (ou de la dernière position, ou d'Angers) : lecture IndexedDB lancée tout de suite, en parallèle du reste du démarrage
+    try {
+      const k = (lat, lon) => `${(+lat).toFixed(2)}_${(+lon).toFixed(2)}`, keys = [k(DEFAULT_CENTER[1], DEFAULT_CENTER[0])];
+      if (START_CAM) keys.unshift(k(START_CAM.c[1], START_CAM.c[0]));
+      const lp = JSON.parse(localStorage.getItem("gps_pmr_lastpos") || "null"); if (lp && isFinite(lp.lat) && isFinite(lp.lon)) keys.unshift(k(lp.lat, lp.lon));
+      if (!VIEWER_ID) ZoneIDB.preload([...new Set(keys)].slice(0, 3));
+    } catch {}
     window.addEventListener("load", () => { const go = () => ZoneIDB.warm(); (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500)); });
 
     const CityPicker = (() => {

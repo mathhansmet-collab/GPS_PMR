@@ -17,7 +17,8 @@ const DATA_CACHE = "gps-pmr-data-v1";
 const MAX_TILES = 3000;   // = plafond du téléchargement de zone (sinon les premières tuiles d'un pack seraient effacées)
 const MAX_DATA  = 400;
 const NET_TIMEOUT_APP  = 3500;   // ms avant de servir la copie locale d'un fichier de l'appli
-const NET_TIMEOUT_DATA = 7000;
+const NET_TIMEOUT_DATA = 2500;   // ms avant de servir la copie locale d'une donnée (était 7 s)
+const FRESH_DATA_MS    = 15 * 60 * 1000;   // une donnée de moins de 15 min est servie sans attendre le réseau
 
 // Bibliothèques épinglées, préchargées à l'installation (avatar 3D Three.js + carte MapLibre) : tout fonctionne hors connexion.
 // Deux CDN : si le premier échoue, le second est mémorisé (l'application demande jsDelivr quand unpkg ne répond pas).
@@ -147,8 +148,14 @@ self.addEventListener("fetch", event => {
   // 1) Fichiers de l'application (Network-First : index.html et modules toujours à jour, copie locale si le réseau est lent ou absent)
   if (url.origin === self.location.origin) {
     event.respondWith((async () => {
-      try { return await networkFirst(req, APP_CACHE, NET_TIMEOUT_APP, req.mode === "navigate" ? ["index.html", "./"] : []); }
-      catch { return Response.error(); }
+      // Modules et ressources de l'appli : copie locale tout de suite (rafraîchie derrière), réseau seulement si rien en cache.
+      // (Avant : réseau d'abord, jusqu'à 3,5 s d'attente par fichier sur une connexion lente.)
+      try {
+        const cache = await caches.open(APP_CACHE), hit = await cache.match(req);
+        const refresh = fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; });
+        if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
+        return await refresh;
+      } catch { return Response.error(); }
     })());
     return;
   }
@@ -167,7 +174,17 @@ self.addEventListener("fetch", event => {
 
   // 3) Données lieux / accessibilité : réseau d'abord + copie locale
   if (DATA_HOSTS.includes(url.hostname)) {
-    event.respondWith(networkFirst(req, DATA_CACHE, NET_TIMEOUT_DATA).catch(() => Response.error()));
+    event.respondWith((async () => {
+      // Copie de moins de 15 min : servie tout de suite (rafraîchie derrière) ; plus ancienne : réseau d'abord, mais 2,5 s au plus avant la copie locale
+      try {
+        const cache = await caches.open(DATA_CACHE), hit = await cache.match(req);
+        if (hit) {
+          const d = Date.parse(hit.headers.get("date") || ""), age = isFinite(d) ? Date.now() - d : Infinity;
+          if (age < FRESH_DATA_MS) { event.waitUntil(fetch(req).then(res => { if (res && res.ok) return cache.put(req, res.clone()); }).catch(() => {})); return hit; }
+        }
+      } catch {}
+      return networkFirst(req, DATA_CACHE, NET_TIMEOUT_DATA).catch(() => Response.error());
+    })());
     return;
   }
 
