@@ -32,12 +32,14 @@
         '<div id="dataList" role="list"></div>' +
         '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">' +
         '<button type="button" id="dataExport">📤 Exporter (fichier JSON)</button>' +
+        '<button type="button" id="dataObsReport">📝 Dossier de mes signalements (mairie)</button>' +
         '<button type="button" id="dataErasePos">🧭 Effacer position et historique</button>' +
         '<button type="button" id="dataEraseAll" style="color:#b91c1c">🗑 Tout effacer</button></div>' +
         '<p class="sub" id="dataNote">L\'export ne contient jamais vos clés d\'accès (Supabase, Accèslibre).</p>';
       document.body.appendChild(d);
       $("dataClose").onclick = function () { d.close(); };
       $("dataExport").onclick = exportAll;
+      $("dataObsReport").onclick = exportReport;
       $("dataErasePos").onclick = function () { if (confirm("Effacer la dernière vue de la carte, la dernière position, l'historique et les trajets enregistrés sur cet appareil ?")) { erase(/cam_v1|lastpos|snap_v\d|hist|trip|last_route|activity|habits|sv_geo|parked/); say("🧹 Position et historique effacés."); fill(); } };
       $("dataEraseAll").onclick = function () { if (confirm("Tout effacer sur cet appareil : profil, favoris, notes, historique, cartes hors ligne ? Cette action est définitive.")) eraseEverything(); };
     }
@@ -56,7 +58,7 @@
   function erase(re) { ownKeys().forEach(function (k) { if (re.test(k) && !SECRET.test(k)) { try { localStorage.removeItem(k); } catch (e) {} } }); }
   async function eraseEverything() {
     ownKeys().forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
-    try { ["gpspmr_offline", "gpspmr_city", "gpspmr_transit"].forEach(function (n) { indexedDB.deleteDatabase(n); }); } catch (e) {}
+    try { ["gpspmr_offline", "gpspmr_city", "gpspmr_transit", PDB].forEach(function (n) { indexedDB.deleteDatabase(n); }); } catch (e) {}
     try { var ks = await caches.keys(); await Promise.all(ks.filter(function (k) { return /gpspmr|gps-pmr-(data|pmrpack|tiles)/.test(k); }).map(function (k) { return caches.delete(k); })); } catch (e) {}
     say("🗑 Données effacées. Rechargement…"); setTimeout(function () { location.reload(); }, 600);
   }
@@ -89,8 +91,51 @@
   }
   function diagClose() { if (!box) return; cancelAnimationFrame(raf); clearInterval(timer); box.remove(); box = null; }
 
+  // ---------- Signalements : photos locales + dossier à transmettre (mairie, gestionnaire de voirie) ----------
+  var PDB = "gpspmr_obsphotos";
+  function pdb() { return new Promise(function (ok, ko) { var r = indexedDB.open(PDB, 1); r.onupgradeneeded = function () { r.result.createObjectStore("p"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); }; }); }
+  function ptx(mode, fn) { return pdb().then(function (db) { return new Promise(function (ok, ko) { var t = db.transaction("p", mode), st = t.objectStore("p"), q = fn(st); t.oncomplete = function () { db.close(); ok(q && q.result); }; t.onerror = t.onabort = function () { db.close(); ko(t.error); }; }); }); }
+  function shrink(file) {   // JPEG ≤ 1000 px (≈ 100 Ko) : assez pour être lisible, assez léger pour le stockage local
+    return new Promise(function (ok, ko) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.72)); };
+      im.onerror = function () { URL.revokeObjectURL(u); ko(new Error("image illisible")); }; im.src = u;
+    });
+  }
+  function savePhoto(id, file) { return shrink(file).then(function (d) { return ptx("readwrite", function (s) { return s.put(d, id); }); }); }
+  function getPhoto(id) { return ptx("readonly", function (s) { return s.get(id); }).catch(function () { return null; }); }
+  function localObs() { try { var a = JSON.parse(localStorage.getItem("angers_local_obstacles_v1") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function dFR(t) { try { return new Date(t).toLocaleDateString("fr-FR"); } catch (e) { return ""; } }
+  async function buildReport() {
+    var list = localObs().filter(function (o) { return isFinite(o.lat) && isFinite(o.lon); }), rows = [];
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i], ph = o.hasPhoto ? await getPhoto(o.id) : null, la = (+o.lat).toFixed(6), lo = (+o.lon).toFixed(6);
+      rows.push('<article style="border:1px solid #ccc;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid"><h2 style="margin:0 0 6px;font-size:17px">' + (i + 1) + ". " + esc(o.category || "Obstacle") + "</h2>" +
+        "<p style='margin:4px 0'>" + esc(o.description || "") + "</p>" +
+        "<p style='margin:4px 0;color:#444'>Signalé le " + esc(dFR(o.created || (o.expires ? o.expires - 14 * 864e5 : Date.now()))) + (o.created ? "" : " (date approximative)") + " · Position : " + la + ", " + lo + " · " +
+        '<a href="https://www.openstreetmap.org/?mlat=' + la + "&amp;mlon=" + lo + "#map=19/" + la + "/" + lo + '">Voir sur la carte</a></p>' +
+        (ph ? '<img alt="Photo de l\'obstacle" style="max-width:100%;max-height:420px;border-radius:6px" src="' + ph + '">' : "") + "</article>");
+    }
+    var html = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signalements d\'obstacles — GPS PMR</title>' +
+      '<body style="font:15px/1.45 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px"><h1 style="font-size:22px">Signalements d\'obstacles à l\'accessibilité</h1>' +
+      "<p>Document généré le " + esc(dFR(Date.now())) + " par l'application GPS PMR : " + list.length + " signalement" + (list.length > 1 ? "s" : "") + " pour personnes à mobilité réduite. Les positions sont celles indiquées sur la carte ; elles sont à vérifier sur place.</p>" +
+      (rows.join("") || "<p><em>Aucun signalement enregistré sur cet appareil.</em></p>") + "</body></html>";
+    return { html: html, n: list.length };
+  }
+  async function exportReport() {
+    var r = await buildReport();
+    if (!r.n) { say("Aucun signalement à exporter pour l'instant."); return; }
+    var name = "signalements-obstacles-" + new Date().toISOString().slice(0, 10) + ".html", f = null;
+    try { f = new File([r.html], name, { type: "text/html" }); } catch (e) {}
+    if (f && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: "Signalements d'obstacles" }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.html], { type: "text/html" })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); say("📝 Dossier créé (" + r.n + " signalement" + (r.n > 1 ? "s" : "") + ").");
+  }
+
   root.PmrTools = {
     ready: true,
+    obs: { savePhoto: savePhoto, getPhoto: getPhoto, buildReport: buildReport, exportReport: exportReport },
     diag: { open: diagOpen, close: diagClose, toggle: function () { box ? diagClose() : diagOpen(); }, isOpen: function () { return !!box; } },
     data: { open: dataDialog, summary: summary, exportAll: exportAll }
   };

@@ -11,7 +11,7 @@ import { mkdirSync, copyFileSync, existsSync, cpSync, readFileSync, writeFileSyn
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
-const MAPLIBRE_VERSION = "4.7.1", THREE_VERSION = "0.149.0";
+const MAPLIBRE_VERSION = "5.24.1", THREE_VERSION = "0.149.0";
 const JS_MODULES = ["data-worker.js", "transit-engine.js", "multimodal-router.js", "map-engine.js", "street-voice.js", "habit-engine.js", "nav-plus.js", "route-clean.js", "tools.js"];   // modules chargés par index.html
 const REQUIRED = ["index.html", "sw.js", "manifest.json", ...JS_MODULES];
 const OPTIONAL = ["accueil.html"];
