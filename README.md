@@ -43,6 +43,17 @@ Les tests de fumée (Playwright, réseau simulé) sont dans `tests/` : `npm i -D
 
 La dernière vue de la carte est mémorisée avec une petite image ; au rechargement, l'image s'affiche au premier rendu puis laisse la place à la vraie carte. Le service worker sert la page et les fichiers à empreinte depuis le cache puis les met à jour en arrière-plan (un message « Nouvelle version prête : rechargez » apparaît quand une mise à jour est disponible).
 
+## Base de données partagée (Supabase, facultatif)
+
+Sans Supabase, tout reste sur l'appareil. Pour partager les signalements, le suivi en direct et la synchro des favoris :
+
+1. Créez un projet gratuit sur supabase.com.
+2. **SQL Editor › New query** : collez le contenu de [`supabase/schema.sql`](supabase/schema.sql) puis **Run** (relançable sans risque).
+3. Dans l'application : Réglages › Partage, collez l'URL du projet et la clé **anon** (Settings › API). Ne mettez jamais la clé `service_role`.
+   Pour la fixer pour tous les utilisateurs, renseignez `DEFAULT_SUPABASE_URL` / `DEFAULT_SUPABASE_KEY` en haut du script de `index.html`.
+
+Sécurité : RLS partout, aucun `DELETE` pour le rôle anonyme ; obstacles lisibles seulement s'ils sont non expirés (validation GPS, texte ≤ 200 car., durée ≤ 90 j) ; suivi en direct et synchro **jamais lisibles par liste**, uniquement par jeton aléatoire (24 car.), suivi expiré après 4 h. Si Supabase est absent ou hors ligne, l'application bascule en local sans message bloquant.
+
 ## Sécurité et vie privée
 
 Une politique de sécurité (CSP) est déclarée dans `index.html` : pas de plugins, pas de `<base>` détourné, scripts limités à l'application et aux CDN de secours, connexions en HTTPS. Options › Avancé › *Mes données* liste ce qui est enregistré sur l'appareil, l'exporte (sans les clés d'accès) ou l'efface.
