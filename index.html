@@ -444,7 +444,10 @@
     .cf-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px; } .cf-row input[type=checkbox] { width: 26px; height: 26px; } .cf-row select { min-height: 44px; font-size: 16px; }
     body.saver *:not(.maplibregl-canvas) { animation: none !important; transition: none !important; }
     .slope-tg { min-height: 30px; font-size: 12px; padding: 2px 10px; margin-left: 6px; border-radius: 999px; }
-    .cf-sep { height: 10px; } #comfortDlg button, #tutoDlg button, #helpObsDlg button { min-height: 48px; margin-top: 6px; }
+    .cf-sep { height: 10px; } #comfortDlg button, #tutoDlg button, #helpObsDlg button, #profDlg button { min-height: 48px; margin-top: 6px; }
+    #profDlg .prof-opt { display: block; width: 100%; min-height: 64px; font-size: 17px; text-align: left; margin: 8px 0; }
+    #profDlg .prof-opt[aria-pressed="true"] { outline: 3px solid #007aff; font-weight: 700; }
+    #profDlg input[type=number] { width: 100%; font-size: 22px; min-height: 52px; }
     .route-bar { margin: 6px 0; } .conf-row { display: flex; align-items: center; gap: 6px; font-size: 13px; } .conf-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
     .ps-box { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 2px; } .ps-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 2px 0; }
     .ps-ok { color: #1f8a3c; } .ps-warn { color: #c96a00; } .ps-bad { color: #d92d20; } .ps-unk { color: #6b7280; font-weight: 600; }
@@ -1580,6 +1583,12 @@
     <div id="tutoDots" class="sub" aria-hidden="true" style="text-align:center;letter-spacing:4px;"></div>
     <div class="row" style="margin-top:10px;"><button type="button" onclick="closeTuto()">Passer</button><button id="tutoPrev" type="button" onclick="tutoStep(-1)">‹ Retour</button><button id="tutoNext" type="button" class="primary" onclick="tutoStep(1)">Suivant ›</button></div>
   </dialog>
+  <dialog id="profDlg" class="big-dlg" aria-labelledby="profTitle">
+    <div class="sub" id="profStep" aria-live="polite"></div>
+    <h2 id="profTitle"></h2>
+    <div id="profBody"></div>
+    <div class="row" style="margin-top:10px;gap:8px;"><button type="button" id="profSkip" onclick="profClose(true)">Plus tard</button><button type="button" id="profPrev" onclick="profGo(-1)">‹ Retour</button><button type="button" id="profNext" class="primary" onclick="profGo(1)">Suivant ›</button></div>
+  </dialog>
   <dialog id="helpObsDlg" class="big-dlg" aria-labelledby="hoTitle">
     <div class="row between"><h2 id="hoTitle">⚠️ Signaler un obstacle</h2><button onclick="this.closest('dialog').close()" aria-label="Fermer">✕</button></div>
     <ol style="font-size:15px;line-height:1.5;padding-left:20px;">
@@ -2130,6 +2139,7 @@
               <div class="row">
                 <button class="primary" style="flex:1;" onclick="saveWheelchairSettings()">Enregistrer &amp; recalculer</button>
                 <button onclick="resetWheelchairSettings()">Par défaut</button>
+                <button type="button" onclick="openProfWizard()">🧭 Assistant</button>
               </div>
               <div class="sub">La pente et la bordure règlent le calcul d'itinéraire. La largeur et la bordure servent aussi à signaler, sur le trajet, les passages étroits et les bordures trop hautes.</div>
             </div>
@@ -2343,7 +2353,7 @@
     const MAP_LOCAL_STYLE = { version: 8, name: "gps-pmr-local", sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#eef1f4" } }] };
 
     let activeTransportTab = "wheelchair";
-    let profile = "manual";
+    let profile = (() => { try { return localStorage.getItem("gps_pmr_profile_v1") === "electric" ? "electric" : "manual"; } catch { return "manual"; } })();   // type de fauteuil mémorisé
     // ===== Stabilité : stockage sûr, erreurs globales =====
     (function safeStorage() {
       let ok = true;
@@ -4846,7 +4856,7 @@
     }
 
     function setProfile(p) {
-      profile = p;
+      profile = p; try { localStorage.setItem("gps_pmr_profile_v1", p); } catch {}
       updateProfileUI();
       if (currentRoute && activeTransportTab !== "car") {
         routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName);
@@ -7841,6 +7851,7 @@
               longitude: obs.lon,
               description: obs.description,
               street_name: currentCommune || "Signalement France",
+              expires_at: new Date(obs.expires).toISOString(),
               avoidance_radius_meters: 25
             })
           });
@@ -11702,7 +11713,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
           const okN = osmRes.filter(r => !r.err).length, errs = osmRes.filter(r => r.err);
           report.osm = { ok: okN > 0, n: osmRes.reduce((a, r) => a + (r.n || 0), 0), cells: todo.length, failed: errs.length, err: errs[0] && String(errs[0].err.message || errs[0].err).slice(0, 80) };
           if (tab) Object.assign(report, tab);
-          push(); renderStatus();
+          report.at = Date.now(); push(); renderStatus();
           if (opts.ways === "defer" && !(opts.signal && opts.signal.aborted)) loadWays(cells, opts).catch(() => {});
           return { n: store.size, report };
         } finally { inflight--; if (!inflight) setBusy(false); }
@@ -11723,7 +11734,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         const bits = [];
         const o = report.osm; if (o) bits.push(o.ok ? `OpenStreetMap ✓ ${o.n}${o.failed ? ` (${o.failed} zone(s) en échec)` : ""}` : `OpenStreetMap ✗ ${o.err || ""}`);
         [["acceslibre", "Accèslibre"], ["bnls", "Stationnement (BNLS)"], ["pan", "Arrêts (PAN)"]].forEach(([k, lab]) => { const r = report[k]; if (r) bits.push(r.ok ? `${lab} ✓ ${r.n}${r.truncated ? "+" : ""}` : `${lab} — ${r.err}`); });
-        st.textContent = `${store.size} éléments • ` + (bits.join(" • ") || "aucune source interrogée");
+        st.textContent = `${store.size} éléments • ` + (bits.join(" • ") || "aucune source interrogée") + (report.at ? ` • synchronisé à ${new Date(report.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "");
       }
 
       async function loadView(opts) {
@@ -13840,12 +13851,55 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     function tutoStep(n) { if (n > 0 && tutoI === TUTO.length - 1) { closeTuto(); return; } tutoI = Math.max(0, Math.min(TUTO.length - 1, tutoI + n)); tutoRender(); }
     function openHelpObstacle() { const d = gid("helpObsDlg"); if (!d.open) d.showModal(); }
 
+    // ---------- Assistant de premier lancement : profil fauteuil en 3 étapes (type, largeur, pente max) ----------
+    const PROF_KEY = "gps_pmr_onb_v1";
+    const prof = { i: 0, type: "manual", width: 70, slope: null };
+    function profRender() {
+      const b = gid("profBody"), last = prof.i === 2;
+      gid("profStep").textContent = `Étape ${prof.i + 1} sur 3`;
+      gid("profPrev").hidden = prof.i === 0;
+      gid("profNext").textContent = last ? "Terminer ✓" : "Suivant ›";
+      if (prof.i === 0) {
+        gid("profTitle").textContent = "♿ Quel fauteuil utilisez-vous ?";
+        b.innerHTML = `<p class="sub">Cela règle la pente maximale proposée par défaut.</p>` +
+          [["manual", "♿ Fauteuil manuel", "pente max conseillée 5 %"], ["electric", "⚡ Fauteuil électrique", "pente max conseillée 10 %"]].map(([k, t, h]) => `<button type="button" class="prof-opt" data-t="${k}" aria-pressed="${prof.type === k}">${t}<br><small>${h}</small></button>`).join("");
+        b.querySelectorAll(".prof-opt").forEach(x => x.onclick = () => { prof.type = x.dataset.t; b.querySelectorAll(".prof-opt").forEach(y => y.setAttribute("aria-pressed", String(y === x))); });
+      } else if (prof.i === 1) {
+        gid("profTitle").textContent = "↔️ Largeur de votre fauteuil";
+        b.innerHTML = `<label class="sub" for="profWidth">En centimètres (40 à 120)</label><input id="profWidth" type="number" min="40" max="120" inputmode="numeric" value="${prof.width}" />`;
+      } else {
+        gid("profTitle").textContent = "⛰️ Pente maximale tolérée";
+        const def = prof.type === "electric" ? 10 : 5;
+        b.innerHTML = `<label class="sub" for="profSlope">En pourcents (2 à 15). Laissez vide pour ${def} %.</label><input id="profSlope" type="number" min="2" max="15" step="0.5" inputmode="decimal" placeholder="${def}" value="${prof.slope == null ? "" : prof.slope}" />`;
+      }
+    }
+    function profGo(n) {
+      if (prof.i === 1) { const v = parseFloat(String((gid("profWidth") || {}).value).replace(",", ".")); prof.width = isFinite(v) ? Math.min(120, Math.max(40, v)) : 70; }
+      if (prof.i === 2) { const v = parseFloat(String((gid("profSlope") || {}).value).replace(",", ".")); prof.slope = isFinite(v) ? Math.min(15, Math.max(2, v)) : null; }
+      if (n > 0 && prof.i === 2) { profClose(false); return; }
+      prof.i = Math.max(0, Math.min(2, prof.i + n)); profRender();
+    }
+    function profClose(skipped) {
+      try { localStorage.setItem(PROF_KEY, skipped ? "skip" : "1"); } catch {}
+      if (!skipped) {
+        wcSettings = { width: prof.width, slope: prof.slope, curb: wcSettings.curb != null ? wcSettings.curb : 2 };
+        try { localStorage.setItem(WC_KEY, JSON.stringify(wcSettings)); } catch {}
+        setProfile(prof.type);
+        ["wcWidth", "wcSlope", "wcCurb"].forEach((id, k) => { const el = gid(id); if (el) el.value = [wcSettings.width, wcSettings.slope == null ? "" : wcSettings.slope, wcSettings.curb][k]; });
+        setStatus("✅ Profil enregistré. Modifiable dans ⚙️ Confort › Mon fauteuil.", "ok");
+      }
+      const d = gid("profDlg"); if (d.open) d.close();
+      try { if (!localStorage.getItem(TUTO_KEY)) setTimeout(openTuto, 400); } catch {}
+    }
+    function openProfWizard() { prof.i = 0; prof.type = profile; const w = getWc(); prof.width = w.width; prof.slope = wcSettings.slope; profRender(); const d = gid("profDlg"); if (!d.open) d.showModal(); }
+    function profNeeded() { try { return !localStorage.getItem(PROF_KEY) && !localStorage.getItem(WC_KEY) && !localStorage.getItem("gps_pmr_tuto_v1"); } catch { return false; } }   // jamais pour un utilisateur déjà configuré
+
     // ---------- Démarrage ----------
     (function bootComfort() {
       try { a11yApply(); } catch {}
       document.addEventListener("keydown", e => { if ((e.key === "v" || e.key === "V") && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "") && !e.ctrlKey && !e.metaKey) cmdListen(); });
       if (!SpeechRec) document.querySelectorAll(".cmd-mic").forEach(b => { b.title = "Commande vocale indisponible sur ce navigateur"; });
-      if (!VIEWER_ID && !navigator.webdriver) setTimeout(() => { try { if (!localStorage.getItem(TUTO_KEY) && !gid("tutoDlg").open) openTuto(); } catch {} }, 1800);   // pas en test automatisé
+      if (!VIEWER_ID && !navigator.webdriver) setTimeout(() => { try { if (profNeeded()) openProfWizard(); else if (!localStorage.getItem(TUTO_KEY) && !gid("tutoDlg").open && !gid("profDlg").open) openTuto(); } catch {} }, 1800);   // pas en test automatisé
     })();
 
     // =====================================================================================

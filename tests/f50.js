@@ -29,7 +29,9 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000}); await p.waitForTimeout(2500);
   const W=ms=>p.waitForTimeout(ms), E=(f,a)=>p.evaluate(f,a);
   // 0. tutoriel au premier lancement
-  ok(await E(()=>document.getElementById('tutoDlg').open),'tutoriel affiché au premier lancement');
+  ok(await E(()=>document.getElementById('profDlg').open),'assistant de profil affiché au premier lancement');
+  await p.click('#profSkip'); await W(1200);
+  ok(await E(()=>document.getElementById('tutoDlg').open),'tutoriel affiché après l\'assistant');
   await E(()=>tutoStep(1)); ok((await E(()=>document.getElementById('tutoTitle').textContent)).includes('Trouver'),'tutoriel : étape suivante');
   await E(()=>closeTuto()); ok(await E(()=>localStorage.getItem('gps_pmr_tuto_v1')==='1'&&!document.getElementById('tutoDlg').open),'tutoriel fermé et mémorisé');
   await E(()=>openHelpObstacle()); ok(await E(()=>document.getElementById('helpObsDlg').open&&/Signaler un obstacle/.test(document.getElementById('helpObsDlg').textContent)),'aide « signaler un obstacle »'); await E(()=>document.getElementById('helpObsDlg').close());
