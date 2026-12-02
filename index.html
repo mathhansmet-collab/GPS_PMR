@@ -3959,6 +3959,23 @@
 
     // MARK: - Supabase (Obstacles partagés + Votes France entière)
 
+    // Lien de configuration « …/#cfg=… » : renseigne l'URL et la clé Supabase après confirmation (jamais en silence, et seulement vers *.supabase.co)
+    (function sbConfigLink() {
+      try {
+        const m = /[#&]cfg=([A-Za-z0-9_-]+)/.exec(location.hash); if (!m || VIEWER_CFG_PRESENT()) return;
+        try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+        let c; try { c = JSON.parse(atob(m[1].replace(/-/g, "+").replace(/_/g, "/") + "===".slice(0, (4 - m[1].length % 4) % 4))); } catch { return; }
+        if (!c || typeof c.u !== "string" || typeof c.k !== "string" || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(c.u) || c.k.length < 20 || c.k.length > 400 || /[\s]/.test(c.k)) return;
+        setTimeout(() => {
+          if (!confirm("Activer le partage communautaire avec ce serveur ?\n\n" + c.u + "\n\nLes obstacles que vous signalerez seront alors visibles de tous les utilisateurs. Vous pourrez le désactiver dans ☁️ Partage communautaire.")) return;
+          try { localStorage.setItem("sb_url", c.u); localStorage.setItem("sb_key", c.k); } catch {}
+          try { refreshCurrentZone(true); } catch {}
+          try { setStatus("✅ Partage communautaire activé.", "ok"); } catch {}
+        }, 1500);
+      } catch {}
+      function VIEWER_CFG_PRESENT() { try { return /[?&]suivi=/.test(location.search); } catch { return false; } }
+    })();
+
     function getSupabaseConfig() {
       if (VIEWER_CFG) return VIEWER_CFG;
       const url = (localStorage.getItem("sb_url") || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, "");
