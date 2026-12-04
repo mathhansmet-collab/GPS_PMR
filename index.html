@@ -448,6 +448,21 @@
     #profDlg .prof-opt { display: block; width: 100%; min-height: 64px; font-size: 17px; text-align: left; margin: 8px 0; }
     #profDlg .prof-opt[aria-pressed="true"] { outline: 3px solid #007aff; font-weight: 700; }
     #profDlg input[type=number] { width: 100%; font-size: 22px; min-height: 52px; }
+    /* Aperçu visuel (Mapillary / Street View) */
+    .pv-box { margin-top: 6px; font-size: 12px; } .pv-box img { display: block; width: 100%; max-width: 256px; height: auto; border-radius: 8px; background: #e5e7eb; }
+    .pv-sv { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid #0a84ff; color: #0a84ff; background: transparent; text-decoration: none; font-weight: 700; font-size: 13px; }
+    /* Vigilance glissance, carnet d'entretien, ascenseurs en panne */
+    #slipBar .slip { border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-weight: 700; font-size: 13px; line-height: 1.35; color: #fff; }
+    #slipBar .slip small { display: block; font-weight: 400; opacity: .95; margin-top: 2px; }
+    #slipBar .slip-warn { background: #d97706; } #slipBar .slip-bad { background: #dc2626; }
+    #settingsBtn { position: relative; }
+    .maint-dot { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: #ef4444; border: 2px solid var(--bg, #fff); }
+    .maint-row { border-top: 1px solid var(--border); padding: 8px 0; } .maint-bar { height: 10px; border-radius: 6px; background: var(--card2, #e5e7eb); overflow: hidden; margin: 4px 0; }
+    .maint-bar i { display: block; height: 100%; background: #22c55e; } .maint-bar.soon i { background: #f59e0b; } .maint-bar.due i { background: #ef4444; }
+    .maint-row input[type=number] { width: 72px; min-height: 40px; }
+    .lift-blink { width: 26px; height: 26px; border-radius: 50%; background: #dc2626; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid #fff; cursor: pointer; box-shadow: 0 0 0 0 rgba(220,38,38,.7); animation: liftPulse 1.4s infinite; }
+    @keyframes liftPulse { 70% { box-shadow: 0 0 0 14px rgba(220,38,38,0); } 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); } }
+    @media (prefers-reduced-motion: reduce) { .lift-blink { animation: none; } }
     .route-bar { margin: 6px 0; } .conf-row { display: flex; align-items: center; gap: 6px; font-size: 13px; } .conf-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
     .ps-box { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 2px; } .ps-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 2px 0; }
     .ps-ok { color: #1f8a3c; } .ps-warn { color: #c96a00; } .ps-bad { color: #d92d20; } .ps-unk { color: #6b7280; font-weight: 600; }
@@ -1522,6 +1537,7 @@
   <dialog id="actDlg" class="big-dlg" aria-labelledby="actTitle">
     <div class="row between"><h2 id="actTitle">📊 Mon activité</h2><button onclick="gid('actDlg').close()" aria-label="Fermer">✕</button></div>
     <div id="actBody"></div>
+    <div id="maintBody"></div>
     <div class="sub">Estimations : tours de roue = distance ÷ circonférence ; kcal ≈ poids × (0,45 × km + 0,0117 × dénivelé) pour un fauteuil manuel ; ≈ 10 Wh/km en électrique.</div>
     <label class="cf-row"><span>Circonférence de la roue (cm)</span><input id="actCirc" type="number" min="100" max="300" inputmode="numeric" onchange="actSettingsSave()"></label>
     <label class="cf-row"><span>Poids (kg)</span><input id="actWeight" type="number" min="30" max="250" inputmode="numeric" onchange="actSettingsSave()"></label>
@@ -1670,7 +1686,7 @@
       <!-- Barre compacte : 3 boutons (Filtres POI, Ma position, Options d'affichage) ; le reste vit dans le panneau #tbMenu -->
       <button id="layersBtn" class="pill-bar" onclick="toggleLayersPanel()" aria-expanded="false" aria-controls="layerToggles" aria-label="Afficher ou masquer les filtres de la carte" title="Filtres (C)"><span class="ico"><svg viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true" style="vertical-align:-0.15em"><path d="M3 4.5h18l-7 8.2v6.3l-4 2v-8.3z" fill="#007aff" stroke="#007aff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="lbl">Filtres</span></button>
       <button id="recenterBtn" class="pill-bar tb-locate" onclick="recenterOnStart()" aria-label="Recentrer la carte sur ma position actuelle" title="Ma position (G)"><span class="ico">🎯</span><span class="lbl">Ma position</span></button>
-      <button id="settingsBtn" class="pill-bar" onclick="toggleSettingsMenu()" aria-expanded="false" aria-controls="tbMenu" aria-haspopup="true" aria-label="Options d'affichage" title="Options d'affichage"><span class="ico">⚙️</span><span class="lbl">Options d'affichage</span></button>
+      <button id="settingsBtn" class="pill-bar" onclick="toggleSettingsMenu()" aria-expanded="false" aria-controls="tbMenu" aria-haspopup="true" aria-label="Options d'affichage" title="Options d'affichage"><span class="ico">⚙️</span><i class="maint-dot" hidden aria-hidden="true"></i><span class="lbl">Options d'affichage</span></button>
       <div class="tb-menu" id="tbMenu" role="group" aria-label="Options d'affichage">
         <p class="tb-sec" aria-hidden="true">Ergonomie</p>
         <button id="gloveBtn" class="pill-bar" onclick="gloveToggle()" aria-pressed="false" aria-label="Mode gants ou mitaines" title="Mode gants / mitaines"><span class="ico">🧤</span><span class="lbl">Gants</span></button>
@@ -2225,6 +2241,7 @@
         <div id="slopeGauge" aria-live="polite"></div>
         <div class="batt-slot" data-scope="route" style="margin-bottom:6px;"></div>
         <div id="routeWeatherBar" class="row" style="flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
+        <div id="slipBar" aria-live="polite"></div>
         <div id="routeForecast" class="fc-box" style="display:none;" aria-live="polite"></div>
         <div id="tramInfo" style="display:none;"></div>
         <div id="multiInfo" style="display:none;"></div>
@@ -2318,6 +2335,7 @@
           <input id="sbKeyInput" placeholder="Clé publique Supabase (sb_publishable_... ou anon)" style="background:var(--card2);" />
           <div id="acceslibreStatusText" class="sub" style="margin-top:4px;">Synchronisation automatique Accèslibre par commune.</div>
           <input id="acceslibreKeyInput" placeholder="Clé API Accèslibre optionnelle" style="background:var(--card2);" />
+          <input id="mlyTokenInput" placeholder="Jeton Mapillary optionnel (aperçu photo des lieux)" aria-label="Jeton Mapillary optionnel" style="background:var(--card2);" />
           <button class="primary" onclick="saveCommunitySettings()">Enregistrer & synchroniser</button>
         </div>
       </details>
@@ -2783,6 +2801,7 @@
     async function updateRouteWeatherAlert(lat, lon) {
       const bar = document.getElementById("routeWeatherBar");
       bar.innerHTML = "";
+      try { gid("slipBar").innerHTML = ""; } catch {}
       const key = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
       let current = null;
 
@@ -2791,7 +2810,7 @@
         current = cached.data;
       } else {
         try {
-          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,precipitation,rain,weather_code,wind_speed_10m&timezone=auto`;
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m&timezone=auto`;
           const res = await fetchWithTimeout(url, {}, 5000);
           if (res.ok) {
             const json = await res.json();
@@ -2812,6 +2831,7 @@
 
       const isSnowOrIce = (code >= 71 && code <= 77) || code === 85 || code === 86 || code === 56 || code === 57 || code === 66 || code === 67;
       const isRain = rain > 0.05 || (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+      lastWeather = { t: Number(current.temperature_2m ?? 0), rain: isRain, snow: isSnowOrIce, wind: Number(current.wind_speed_10m ?? 0), dir: current.wind_direction_10m != null ? Number(current.wind_direction_10m) : null, ts: Date.now() };
 
       if (isSnowOrIce) {
         bar.innerHTML = `<span class="badge b-no">❄️ Risque neige/verglas (${temp}°C) • Chaussée très glissante</span>`;
@@ -2822,6 +2842,7 @@
       } else {
         bar.innerHTML = `<span class="badge b-yes">☀️ ${temp}°C • Temps sec</span>`;
       }
+      try { updateSlipBanner(); battRender(); paintElevBadge(); } catch {}      // la météo vient d'arriver : on recroise avec les pentes et la batterie
     }
 
     // =====================================================================================
@@ -3993,6 +4014,7 @@
       localStorage.setItem("sb_url", (document.getElementById("sbUrlInput").value || "").trim());
       localStorage.setItem("sb_key", (document.getElementById("sbKeyInput").value || "").replace(/\s+/g, ""));
       localStorage.setItem("acceslibre_key", (document.getElementById("acceslibreKeyInput").value || "").trim());
+      try { localStorage.setItem("mapillary_token", ((document.getElementById("mlyTokenInput") || {}).value || "").trim()); mlyCache.clear(); } catch {}
       refreshCurrentZone(true);
     }
 
@@ -4278,6 +4300,7 @@
       if (triggers.length > 0) configureTransportCard(triggers);
       else flexBox.style.display = "none";
 
+      routeBadgeCtx = null;
       fetchRouteElevation(coords).then(elev => {
         try { npGauge(elev, coords); } catch {}
         if (!elev) {
@@ -4285,13 +4308,7 @@
           battOnRoute(distMeters, 0, destLat, destLon);
           return;
         }
-        const batteryOneWay = Math.max(1, Math.round((distMeters / 1000) * 2.5 + elev.ascent * 0.12));
-        const batteryRoundTrip = Math.min(100, batteryOneWay * 2);
-
-        bar.innerHTML = `
-          <span class="badge ${elev.ascent >= 20 ? 'b-lim' : 'b-yes'}">⛰️ +${elev.ascent} m / -${elev.descent} m</span>
-          <span class="badge b-gov" title="Estimation indicative pour fauteuil électrique">🔋 ~${batteryOneWay}% aller (~${batteryRoundTrip}% A/R)</span>
-        `;
+        routeBadgeCtx = { bar, distMeters, elev }; paintElevBadge();
 
         battOnRoute(distMeters, elev.ascent, destLat, destLon);
         if (elev.ascent >= 20 && !triggers.some(t => t.includes("dénivelé"))) {
@@ -5124,6 +5141,7 @@
         bar.innerHTML = `<span class="badge b-unk">🔎 Analyse des pentes et passages difficiles…</span>`;
         return;
       }
+      try { updateSlipBanner(); } catch {}
       const sc = comfortScore(route.alerts, an, route.steps);
       let html = zeroObstacleVerdict(route);
       html += sc != null ? `<div class="sub" style="font-weight:700;margin-bottom:4px;">🏅 Confort : ${sc}/100 — ${scoreLabel(sc)}</div>` : "";
@@ -6319,6 +6337,7 @@
     // Champs Supabase / Accèslibre remplis une seule fois (et non à chaque déplacement : cela écrasait la saisie en cours)
     function initSettingsInputsOnce() {
       document.getElementById("sbUrlInput").value = localStorage.getItem("sb_url") || DEFAULT_SUPABASE_URL;
+      try { const mt = document.getElementById("mlyTokenInput"); if (mt) mt.value = localStorage.getItem("mapillary_token") || ""; } catch {}
       document.getElementById("sbKeyInput").value = localStorage.getItem("sb_key") || DEFAULT_SUPABASE_KEY;
       document.getElementById("acceslibreKeyInput").value = localStorage.getItem("acceslibre_key") || "";
     }
@@ -7169,6 +7188,7 @@
           </div>
         `;
         const popup = new maplibregl.Popup().setLngLat([Number(p.lon), Number(p.lat)]).setDOMContent(container).addTo(map);
+        try { attachPhotoPreview(container, Number(p.lat), Number(p.lon)); } catch {}
         if (isComm) {
           container.querySelector(".conf-btn").addEventListener("click", () => { confirmCommunityObstacle(p.id); popup.remove(); });
           container.querySelector(".res-btn").addEventListener("click", () => { resolveCommunityObstacle(p.id); popup.remove(); });
@@ -7218,6 +7238,7 @@
         </div>
       `;
       const popup = new maplibregl.Popup().setLngLat([Number(p.lon), Number(p.lat)]).setDOMContent(container).addTo(map);
+      try { attachPhotoPreview(container, Number(p.lat), Number(p.lon)); } catch {}
 
       if (p.cat !== "parking") {
         container.querySelector(".v-yes").addEventListener("click", () => { votePlaceAccessibility(p.id, "yes"); popup.remove(); });
@@ -9218,7 +9239,7 @@
       })();
       return irigoAlertsState.promise;
     }
-    const ELEVATOR_RE = /ascenseur|elevateur|escalator|monte-charge|equipement.*(hors|panne)/;
+    const ELEVATOR_RE = /ascenseur|elevateur|escalator|monte-charge|equipement.*(hors|panne)|accessibilite.*(panne|indisponible|hors service)|(panne|indisponible|hors service).*accessibilite/;
     function tramNotices(st, boardName, alightName, line) {
       const out = { ok: !!(st && st.ok), elevator: [], line: [] };
       if (!out.ok) return out;
@@ -9804,9 +9825,10 @@
       try {
         const res = await rtFetch(net.al, { signal }, 9000); if (!res.ok) return;
         const now = Date.now() / 1000;
-        const lifts = decodeGtfsRtAlerts(new Uint8Array(await res.arrayBuffer())).filter(a => (!a.end || a.end > now) && (!a.start || a.start < now + 3600) && /ascenseur|escalator|elevator|lift|escalier mécanique/i.test(a.header + " " + a.desc));
+        const lifts = decodeGtfsRtAlerts(new Uint8Array(await res.arrayBuffer())).filter(a => (!a.end || a.end > now) && (!a.start || a.start < now + 3600) && /ascenseur|[ée]l[ée]vateur|escalator|elevator|lift|escalier m[eé]canique|(panne|indisponible|hors service).{0,40}accessibilit[eé]|accessibilit[eé].{0,40}(panne|indisponible|hors service)/i.test(a.header + " " + a.desc));
         RT.lifts = lifts.map(a => a.header).slice(0, 5);
         try { if (typeof TransitEngine !== "undefined") TransitEngine.setLiftAlerts(lifts); } catch {}
+        try { checkElevatorAlerts(); } catch {}
       } catch {}
     }
     async function rtPoll() {
@@ -10104,10 +10126,11 @@
     // Batterie : on garde le modèle déjà affiché (≈ 2,5 % par km et 0,12 % par mètre de dénivelé positif pour 40 km d'autonomie)
     function batteryRisk(o) {
       const range = o.rangeKm > 0 ? o.rangeKm : 40, k = (100 / range) / 2.5;
-      const one = Math.max(1, Math.round(((o.km || 0) * 2.5 + (o.ascentM || 0) * 0.12) * k));
+      const wf = weatherConsumptionFactor();
+      const one = Math.max(1, Math.round(((o.km || 0) * 2.5 + (o.ascentM || 0) * 0.12) * k * wf.mult));
       const rt = o.alreadyRoundTrip ? one : one * 2;
       const reserve = o.reservePct != null ? o.reservePct : 15;
-      if (o.pct == null || isNaN(o.pct)) return { level: "unknown", one, rt, remainRT: null, remainOne: null, reserve };
+      if (o.pct == null || isNaN(o.pct)) return { level: "unknown", one, rt, remainRT: null, remainOne: null, reserve, notes: wf.notes };
       const remainOne = Math.round(o.pct - one), remainRT = Math.round(o.pct - rt);
       let level = "ok";
       if (remainOne < 5) level = "danger";            // même l'aller seul ne passe pas avec de la marge
@@ -10115,7 +10138,7 @@
       else if (remainRT < reserve) level = "warn";
       // distance maximale aller-retour avec la réserve conservée (sans dénivelé)
       const maxKmRT = Math.max(0, Math.round(((o.pct - reserve) / ((100 / range)) / 2) * 10) / 10);
-      return { level, one, rt, remainOne, remainRT, reserve, maxKmRT };
+      return { level, one, rt, remainOne, remainRT, reserve, maxKmRT, notes: wf.notes };
     }
     // ---- Gares SNCF : rapprochement par nom + lecture défensive des jeux de données (clés inconnues) ----
     const normStation = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(gare|station|sncf|de|du|des|d|la|le|les|l)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
@@ -10424,7 +10447,7 @@
       document.querySelectorAll(".batt-slot").forEach(el => {
         const sc = el.dataset.scope, isTour = battLast && battLast.label === "Ces lieux";
         if (!r || !battLast || (sc === "trip" && !isTour) || (sc === "route" && isTour)) { el.innerHTML = el.dataset.empty ? `<div class="sub">Calculez un trajet ou une liste de lieux : l'estimation s'affichera ici.</div>` : ""; return; }
-        el.innerHTML = battHTML(r);
+        el.innerHTML = battHTML(r) + (r.notes && r.notes.length && r.level !== "unknown" ? `<div class="sub" title="Estimation corrigée selon la météo">ℹ️ ${r.notes.map(escapeHTML).join(" • ")}</div>` : "");
       });
       const b = gid("battBadge"); if (b) { b.textContent = !r || r.level === "unknown" ? "" : r.level === "ok" ? "OK" : r.level === "warn" ? "⚠️" : "⛔"; b.style.display = b.textContent ? "" : "none"; }
       if (battCharge) battPaintCharge();
@@ -11875,6 +11898,8 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
             const srcs = (() => { try { return JSON.parse(pr.sources || "null"); } catch { return null; } })() || [pr.src];
             new maplibregl.Popup({ closeButton: true, maxWidth: "260px" }).setLngLat(e.lngLat)
               .setHTML(`<div style="font:13px system-ui;color:#0f172a"><b>${escapeHTML(PMR_KIND_FR[pr.kind] || pr.kind)}${pr.name ? " — " + escapeHTML(pr.name) : ""}</b><br><span style="color:${col};font-weight:700">● ${lab}</span> ${escapeHTML(pr.reason || "")}<br><span style="color:#64748b;font-size:11px">Source : ${escapeHTML(srcs.join(" + "))}${pr.tactile === "yes" ? " • bandes podotactiles" : ""}</span></div>`).addTo(map);
+            try { const pp = new maplibregl.Popup(); void pp; } catch {}
+            try { const el = document.querySelector(".maplibregl-popup:last-of-type .maplibregl-popup-content > div"); if (el) attachPhotoPreview(el, e.lngLat.lat, e.lngLat.lng); } catch {}
           };
           ["pmr-points-layer", "pmr-ways-layer"].forEach(id => {
             map.on("click", id, open);
@@ -13058,6 +13083,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       const a = actSes; if (!a || a.saved) return null; a.saved = true; actSes = null;
       if (!save || a.dist < 30) return null;
       actSaveDay(a); const c = actCalc(a);
+      try { updateMaintenanceTracker(a.dist, c.turns); } catch {}
       if (announce) {
         const msg = `🏆 Bravo ! ${c.km >= 1 ? fmt1(c.km) + " km" : Math.round(a.dist) + " m"} parcourus · ≈ ${c.turns} tours de roue${c.climb ? " · +" + c.climb + " m de dénivelé" : ""}${c.electric ? " · ≈ " + c.wh + " Wh de batterie" : " · ≈ " + c.kcal + " kcal"}`;
         navToast(msg, 14000); try { speakFR("Bravo ! " + (c.km >= 1 ? fmt1(c.km) + " kilomètres" : Math.round(a.dist) + " mètres") + " parcourus."); } catch {}
@@ -13071,6 +13097,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         <p><b>7 derniers jours</b> : ${fmt1(sum("dist") / 1000)} km · ${sum("turns")} tours · +${sum("climb")} m · ${profile === "electric" ? sum("wh") + " Wh" : sum("kcal") + " kcal"}</p>
         <div class="act-bars" role="img" aria-label="Distance par jour">${days.map(x => `<div class="act-col"><i style="height:${Math.round(x.r.dist / max * 60)}px"></i><small>${x.dd.toLocaleDateString("fr-FR", { weekday: "narrow" })}</small></div>`).join("")}</div>`;
       gid("actCirc").value = Math.round(actSet.circ * 100); gid("actWeight").value = actSet.weight;
+      try { maintRender(); } catch {}
       const dl = gid("actDlg"); if (dl.showModal) { if (!dl.open) dl.showModal(); } else dl.setAttribute("open", "");
     }
     function actSettingsSave() {
@@ -13867,6 +13894,160 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     function closeTuto() { try { localStorage.setItem(TUTO_KEY, "1"); } catch {} const d = gid("tutoDlg"); if (d.open) d.close(); }
     function tutoStep(n) { if (n > 0 && tutoI === TUTO.length - 1) { closeTuto(); return; } tutoI = Math.max(0, Math.min(TUTO.length - 1, tutoI + n)); tutoRender(); }
     function openHelpObstacle() { const d = gid("helpObsDlg"); if (!d.open) d.showModal(); }
+
+    // =====================================================================================
+    // 1) APERÇU VISUEL AVANT DÉPART : photo Mapillary (≤ 25 m) sinon bouton « Voir la rue » (Google Street View)
+    // =====================================================================================
+    const MAPILLARY_TOKEN = "";        // ← collez ici votre jeton Mapillary (gratuit : mapillary.com/developer). Vide = repli Street View. Peut aussi être saisi dans ☁️ Partage communautaire.
+    const mlyCache = new Map();
+    function mapillaryToken() { try { return (localStorage.getItem("mapillary_token") || MAPILLARY_TOKEN || "").trim(); } catch { return MAPILLARY_TOKEN; } }
+    function streetViewUrl(lat, lon) { return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${(+lat).toFixed(6)},${(+lon).toFixed(6)}`; }
+    // Photo Mapillary la plus proche (rayon en mètres) ou null. Résultat mémorisé pour la session.
+    async function fetchMapillaryPreview(lat, lon, radius = 25) {
+      const tok = mapillaryToken(); if (!tok || !navigator.onLine || !isFinite(lat) || !isFinite(lon)) return null;
+      const key = lat.toFixed(5) + "," + lon.toFixed(5) + "," + radius; if (mlyCache.has(key)) return mlyCache.get(key);
+      const dLat = radius / 111320, dLon = radius / (111320 * Math.max(0.1, Math.cos(lat * Math.PI / 180)));
+      const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(v => v.toFixed(6)).join(",");
+      let best = null;
+      try {
+        const r = await fetchWithTimeout(`https://graph.mapillary.com/images?access_token=${encodeURIComponent(tok)}&fields=id,thumb_256_url,captured_at,geometry&bbox=${bbox}&limit=40`, {}, 6000);
+        if (r.ok) {
+          const j = await r.json();
+          (j.data || []).forEach(im => {
+            const g = im.geometry && im.geometry.coordinates; if (!g || !im.thumb_256_url) return;
+            const d = distanceMeters(lat, lon, g[1], g[0]); if (d > radius) return;
+            if (!best || d < best.d - 2 || (Math.abs(d - best.d) <= 2 && (im.captured_at || 0) > best.t)) best = { id: im.id, thumb: im.thumb_256_url, d: Math.round(d), t: im.captured_at || 0 };
+          });
+        }
+      } catch {}
+      mlyCache.set(key, best); return best;
+    }
+    // Ajoute l'aperçu (photo ou bouton Street View) à la fiche d'un point
+    async function attachPhotoPreview(container, lat, lon) {
+      if (!container || !isFinite(lat) || !isFinite(lon)) return;
+      const box = document.createElement("div"); box.className = "pv-box"; container.appendChild(box);
+      const sv = `<a class="pv-sv" href="${streetViewUrl(lat, lon)}" target="_blank" rel="noopener noreferrer">🏙️ Voir la rue (Google Street View)</a>`;
+      if (!mapillaryToken()) { box.innerHTML = sv; return; }
+      box.innerHTML = `<span class="sub">⏳ Aperçu de l'endroit…</span>`;
+      const im = await fetchMapillaryPreview(lat, lon, 25);
+      if (!box.isConnected) return;
+      if (!im) { box.innerHTML = sv; return; }
+      const dt = im.t ? new Date(im.t).toLocaleDateString("fr-FR", { month: "short", year: "numeric" }) : "";
+      box.innerHTML = `<a href="https://www.mapillary.com/app/?pKey=${encodeURIComponent(im.id)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHTML(im.thumb)}" alt="Photo de l'endroit (Mapillary)" loading="lazy" referrerpolicy="no-referrer"></a><div class="sub">📷 Mapillary${dt ? " · " + dt : ""} · à ${im.d} m</div>` + sv;
+    }
+
+    // =====================================================================================
+    // 2) MÉTÉO + PENTES : alerte glissance, et consommation de batterie ajustée (froid, vent de face)
+    // =====================================================================================
+    let lastWeather = null, routeBadgeCtx = null;       // { t, rain, snow, wind, dir, ts }
+    function routeMaxGrade(route) {
+      const S = lastSlope; if (!S || !route || S.coords !== route.coords || !S.ds || !S.zs || S.ds.length < 3) return null;
+      let m = 0; slopeSegments(S.ds, S.zs, 99).forEach(x => { m = Math.max(m, Math.abs(x.g)); }); return m;
+    }
+    // Retourne null (rien à signaler) ou { level: "warn" | "bad", text, why }
+    function evaluateWeatherRisk(w, maxGrade) {
+      if (!w) return null;
+      const cold = w.t <= 2, wet = !!(w.rain || w.snow), steep = maxGrade != null && maxGrade > 4;
+      if (!cold && !(wet && steep)) return null;
+      const why = [cold ? `${Math.round(w.t)} °C (risque de verglas)` : "", w.snow ? "neige" : w.rain ? "pluie" : ""].filter(Boolean).join(" • ");
+      if (steep) return { level: (cold || w.snow) ? "bad" : "warn", text: "Vigilance : chaussée glissante sur pente > 4 % (risque de patinage)", why };
+      return { level: "warn", text: `Vigilance : risque de verglas (${Math.round(w.t)} °C)`, why: "aucune forte pente détectée sur ce trajet" };
+    }
+    function updateSlipBanner() {
+      const el = gid("slipBar"); if (!el) return;
+      const g = currentRoute ? routeMaxGrade(currentRoute) : null, ev = evaluateWeatherRisk(lastWeather, g);
+      el.innerHTML = ev ? `<div class="slip slip-${ev.level}" role="alert">⚠️ ${escapeHTML(ev.text)}<small>${escapeHTML(ev.why)}${g != null && g > 4 ? " • pente max ≈ " + fmt1(g) + " %" : ""}</small></div>` : "";
+    }
+    // Coefficient de consommation : froid < 5 °C (autonomie −15 % à −25 %) et vent de face > 25 km/h
+    function weatherConsumptionFactor() {
+      const w = lastWeather, out = { mult: 1, notes: [] };
+      if (!w || Date.now() - w.ts > 3 * 3600e3) return out;
+      if (w.t < 5) { const m = Math.min(0.25, 0.15 + Math.max(0, 5 - w.t) / 10 * 0.10); out.mult *= 1 / (1 - m); out.notes.push(`❄️ ${Math.round(w.t)} °C : autonomie ≈ −${Math.round(m * 100)} %`); }
+      const r = currentRoute;
+      if (r && r.coords && r.coords.length > 1 && w.dir != null) {
+        const a = r.coords[0], z = r.coords[r.coords.length - 1], head = w.wind * Math.cos((w.dir - computeBearing(a[1], a[0], z[1], z[0])) * Math.PI / 180);
+        if (head > 25) { const pen = Math.min(0.30, 0.08 + (Math.min(head, 50) - 25) / 25 * 0.17); out.mult *= 1 + pen; out.notes.push(`💨 vent de face ${Math.round(head)} km/h : consommation +${Math.round(pen * 100)} %`); }
+      }
+      return out;
+    }
+    function paintElevBadge() {
+      const c = routeBadgeCtx; if (!c || !c.bar || !c.elev) return;
+      const wf = weatherConsumptionFactor(), one = Math.max(1, Math.round(((c.distMeters / 1000) * 2.5 + c.elev.ascent * 0.12) * wf.mult)), rt = Math.min(100, one * 2);
+      c.bar.innerHTML = `
+          <span class="badge ${c.elev.ascent >= 20 ? 'b-lim' : 'b-yes'}">⛰️ +${c.elev.ascent} m / -${c.elev.descent} m</span>
+          <span class="badge b-gov" title="${escapeHTML("Estimation indicative pour fauteuil électrique" + (wf.notes.length ? " — " + wf.notes.join(" ; ") : ""))}">🔋 ~${one}% aller (~${rt}% A/R)${wf.notes.length ? " " + (wf.notes.some(x => x.startsWith("💨")) ? "💨" : "") + (wf.notes.some(x => x.startsWith("❄️")) ? "❄️" : "") : ""}</span>`;
+    }
+
+    // =====================================================================================
+    // 3) ASCENSEURS EN PANNE : marqueurs rouges clignotants près de la carte + recalcul qui évite l'arrêt
+    // =====================================================================================
+    let liftMarkers = [];
+    function checkElevatorAlerts() {
+      liftMarkers.forEach(m => m.remove()); liftMarkers = [];
+      if (typeof TransitEngine === "undefined" || !TransitEngine.getNetwork || !TransitEngine.getNetwork() || !map || !map.getCenter) return [];
+      const c = map.getCenter(), found = new Map();
+      (TransitEngine.nearStops(c.lat, c.lng, 4000, 400) || []).forEach(x => {
+        const st = x.stop || x, al = TransitEngine.liftAlertsFor(st.name);
+        if (al.length && st.lat != null && !found.has(st.name)) found.set(st.name, { st, al });
+      });
+      [...found.values()].slice(0, 25).forEach(({ st, al }) => {
+        const el = document.createElement("button"); el.type = "button"; el.className = "lift-blink"; el.textContent = "🛗"; el.setAttribute("aria-label", `Ascenseur signalé en panne : ${st.name}`);
+        const box = document.createElement("div"); box.style.maxWidth = "250px";
+        const a0 = al[0] || {};
+        box.innerHTML = `<div style="font-weight:700">🛗 ${escapeHTML(st.name)}</div><div class="sub">${escapeHTML(a0.header || "Ascenseur / équipement signalé en panne")}</div>${a0.desc ? `<div style="font-size:12px">${escapeHTML(String(a0.desc).slice(0, 220))}</div>` : ""}<div class="sub">Source : alertes du réseau (temps réel).</div><button class="primary" style="margin-top:6px;width:100%;">♿ Recalculer en évitant cet arrêt</button>`;
+        box.querySelector("button").onclick = () => { if (currentRoute) { setStatus("Recalcul : l'arrêt signalé en panne est évité si une autre solution existe.", "info"); routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName); } else { setStatus("Choisissez une destination : l'arrêt en panne sera évité automatiquement.", "info"); } };
+        liftMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([st.lon, st.lat]).setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(box)).addTo(map));
+      });
+      return [...found.values()].map(x => x.st.name);
+    }
+
+    // =====================================================================================
+    // 4) CARNET D'ENTRETIEN : compteur cumulé (km, tours de roue) + jauges pneus / roulements / contrôle général
+    // =====================================================================================
+    const MAINT_KEY = "gps_pmr_maint_v1";
+    const MAINT_ITEMS = [
+      { id: "tires", label: "🛞 Pression des pneus", hint: "Gonflez à la pression indiquée sur le pneu : c'est elle qui fait l'autonomie et l'effort.", km: 50, days: 15 },
+      { id: "bearings", label: "⚙️ Roulements et fourches avant", hint: "Nettoyez et graissez roulements et fourches.", km: 150, days: 0 },
+      { id: "check", label: "🔧 Contrôle général : batteries, freins", hint: "Vérifiez batteries, freins, serrages et câbles.", km: 500, days: 0 }
+    ];
+    let maint = (() => { const m = LSjson(MAINT_KEY, null) || {}; m.totalM = +m.totalM || 0; m.turns = +m.turns || 0; m.since = m.since || {}; m.cfg = m.cfg || {};
+      MAINT_ITEMS.forEach(it => { if (!m.since[it.id]) m.since[it.id] = { m: m.totalM, t: Date.now() }; if (!m.cfg[it.id]) m.cfg[it.id] = { km: it.km, days: it.days }; }); return m; })();
+    const maintSave = () => LSset(MAINT_KEY, JSON.stringify(maint));
+    function maintStatus(it) {
+      const c = maint.cfg[it.id], s = maint.since[it.id], km = Math.max(0, (maint.totalM - s.m) / 1000), days = Math.max(0, (Date.now() - s.t) / 864e5);
+      const pKm = c.km > 0 ? km / c.km : 0, pD = c.days > 0 ? days / c.days : 0, p = Math.max(pKm, pD);
+      return { km, days, p, due: p >= 1, soon: p >= 0.8 && p < 1, c };
+    }
+    function maintBadge() {
+      const due = MAINT_ITEMS.filter(it => maintStatus(it).due), d = document.querySelector("#settingsBtn .maint-dot"); if (!d) return due;
+      d.hidden = !due.length; if (due.length) d.title = "Entretien à faire : " + due.map(i => i.label.replace(/^\S+\s/, "")).join(", ");
+      return due;
+    }
+    // Appelée à la fin de chaque trajet guidé : ajoute la distance (m) et les tours de roue, prévient si un entretien arrive à échéance
+    function updateMaintenanceTracker(distM, turns) {
+      if (!(distM > 0)) return;
+      const before = new Set(MAINT_ITEMS.filter(it => maintStatus(it).due).map(i => i.id));
+      maint.totalM += Math.round(distM); maint.turns += Math.round(turns || 0); maintSave();
+      const nowDue = MAINT_ITEMS.filter(it => maintStatus(it).due && !before.has(it.id));
+      maintBadge();
+      if (nowDue.length) { try { navToast("🔧 Entretien : " + nowDue.map(i => i.label.replace(/^\S+\s/, "")).join(", ") + " à faire.", 9000); } catch {} }
+    }
+    function maintDone(id) { if (!maint.since[id]) return; maint.since[id] = { m: maint.totalM, t: Date.now() }; maintSave(); maintBadge(); maintRender(); }
+    function maintSetCfg(id, field, v) { v = parseFloat(v); if (!maint.cfg[id] || !isFinite(v) || v < 0 || v > 5000) return; maint.cfg[id][field] = v; maintSave(); maintBadge(); maintRender(); }
+    function maintRender() {
+      const b = gid("maintBody"); if (!b) return;
+      b.innerHTML = `<h3 style="margin:10px 0 2px;font-size:16px;">🔧 Carnet d'entretien</h3><div class="sub">Compteur du fauteuil : <b>${fmt1(maint.totalM / 1000)} km</b> · ${maint.turns} tours de roue (trajets guidés, depuis l'activation du carnet).</div>` +
+        MAINT_ITEMS.map(it => { const st = maintStatus(it), pct = Math.min(100, Math.round(st.p * 100)), cls = st.due ? "due" : st.soon ? "soon" : "";
+          return `<div class="maint-row"><b>${it.label}</b> <span class="sub">${st.due ? "⚠️ à faire" : st.soon ? "bientôt" : "OK"}</span>
+            <div class="maint-bar ${cls}" role="progressbar" aria-label="${escapeHTML(it.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+            <div class="sub">${fmt1(st.km)} km${st.c.km ? " / " + st.c.km : ""}${st.c.days ? " · " + Math.floor(st.days) + " j / " + st.c.days : ""} — ${escapeHTML(it.hint)}</div>
+            <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;"><button type="button" class="primary" onclick="maintDone('${it.id}')">Marquer comme fait</button>
+            <label class="sub">tous les <input type="number" min="1" max="5000" value="${st.c.km}" aria-label="Intervalle en km : ${escapeHTML(it.label)}" onchange="maintSetCfg('${it.id}','km',this.value)"> km</label>
+            ${it.days || st.c.days ? `<label class="sub">ou <input type="number" min="0" max="365" value="${st.c.days}" aria-label="Intervalle en jours : ${escapeHTML(it.label)}" onchange="maintSetCfg('${it.id}','days',this.value)"> jours</label>` : ""}</div></div>`; }).join("");
+    }
+    setTimeout(() => { try { maintBadge(); } catch {} }, 900);
+    document.addEventListener("pmr-map-ready", () => {});
+    try { map.on("moveend", () => { clearTimeout(window.__liftT); window.__liftT = setTimeout(() => { try { checkElevatorAlerts(); } catch {} }, 1200); }); } catch {}
 
     // ---------- Assistant de premier lancement : profil fauteuil en 3 étapes (type, largeur, pente max) ----------
     const PROF_KEY = "gps_pmr_onb_v1";

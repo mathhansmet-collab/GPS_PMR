@@ -9,7 +9,7 @@
   "use strict";
   var PAN_URL = "https://transport.data.gouv.fr/api/datasets";
   var DB_NAME = "gpspmr_transit", STORE = "nets", SCHEMA = 3, TTL_MS = 7 * 864e5, REFRESH_MS = 2 * 864e5;
-  var ELEVATOR_RE = /ascenseur|escalator|elevator|lift|escalier m[eé]canique|monte[- ]?charge/i;
+  var ELEVATOR_RE = /ascenseur|[ée]l[ée]vateur|escalator|elevator|lift|escalier m[eé]canique|monte[- ]?charge|(panne|indisponible|hors service).{0,40}accessibilit[eé]|accessibilit[eé].{0,40}(panne|indisponible|hors service)/i;
 
   // ─────────── Registre ───────────
   // c : villes desservies (sans accents, minuscules) · center : [lat, lon] · rail/bus : rayon de chargement en km

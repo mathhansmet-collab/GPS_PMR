@@ -67,3 +67,8 @@ Une liste de contrôle pour les essais réels est dans `TEST-TERRAIN.md`.
 ## Idées de travail restantes
 
 - Découper encore le script principal en modules chargés à la demande (profil, multimodal, guidage 3D) : `tools.js` ouvre la voie (chargeur `PmrToolsLoader`).
+
+## Aperçu visuel des lieux (Mapillary / Street View)
+Dans la fiche d'une entrée PMR, d'un passage difficile ou d'un obstacle, l'appli affiche la photo Mapillary la plus proche (≤ 25 m).
+Il faut un jeton gratuit (mapillary.com/developer) : collez-le dans ⚙️ › Partage communautaire › « Jeton Mapillary » (ou dans la constante `MAPILLARY_TOKEN` en haut du bloc « Aperçu visuel » de `index.html`).
+Sans jeton ou sans photo, un bouton « Voir la rue (Google Street View) » ouvre la vue panoramique dans un nouvel onglet.
