@@ -30,7 +30,7 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
     ok(info.man.icons.every(u=>u.includes(BASE+'icons/')),'A3 icônes du manifest relatives au dossier',info.man.icons);
     ok(info.man.sc.every(u=>!u.startsWith('/')),'A4 raccourcis du manifest relatifs',info.man.sc);
     ok(info.ic.every(u=>u.includes(BASE)),'A5 icônes du <head> relatives',info.ic);
-    ok(info.caches.includes('gps-pmr-app-v27'),'A6 cache applicatif gps-pmr-app-v22 créé',info.caches);
+    ok(info.caches.includes('gps-pmr-app-v29'),'A6 cache applicatif gps-pmr-app-v22 créé',info.caches);
     ok((await p.evaluate(()=>window.__rej)).length===0,'A7 aucune promesse rejetée non gérée',await p.evaluate(()=>window.__rej));
     ok(!errs.length,'A8 aucune erreur JS',errs);
     // sw ↔ index : purge

@@ -26,7 +26,7 @@
   <link rel="dns-prefetch" href="https://data.geopf.fr" />
   <link rel="dns-prefetch" href="https://tabular-api.data.gouv.fr" />
   <link rel="dns-prefetch" href="https://overpass.private.coffee" />
-  <link rel="dns-prefetch" href="https://overpass.kumi.systems" />
+  <link rel="dns-prefetch" href="https://maps.vk.com" />
   <link rel="dns-prefetch" href="https://valhalla1.openstreetmap.de" />
   <link rel="dns-prefetch" href="https://api.open-meteo.com" />
   <link rel="dns-prefetch" href="https://transport.data.gouv.fr" />
@@ -1494,6 +1494,9 @@
 </style>
   <style>
     .eco-home{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:2px 10px;margin:0 0 2px;border-radius:999px;font-size:.8rem;font-weight:700;text-decoration:none;color:inherit;opacity:.75;border:1px solid currentColor}
+    /* Même ligne que le titre : le bouton Accueil ne prend plus de hauteur dans le tiroir mobile */
+    #sheetHeader h1.eco-title{display:inline-block;vertical-align:middle;margin-right:8px}
+    .eco-home{vertical-align:middle;margin:0 !important}
     .eco-home:hover,.eco-home:focus-visible{opacity:1;outline:3px solid #6aa6ff;outline-offset:2px}
     body.viewer .eco-home,.eco-home[hidden]{display:none}
   </style>
@@ -1974,8 +1977,7 @@
     <div class="sheet-handle" id="sheetHandle" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="Panneau en position moyenne" aria-label="Taille du panneau : flèches haut et bas pour agrandir ou réduire" tabindex="0"><i></i></div>
     <div class="row between sheet-header" id="sheetHeader">
       <div>
-        <a id="ecoHome" class="eco-home" href="../" aria-label="Accueil : retour au portail Déplacements et Sorties PMR" title="Accueil de l'écosystème PMR"><span aria-hidden="true">⌂</span> Accueil</a>
-        <h1>GPS PMR</h1>
+        <h1 class="eco-title">GPS PMR</h1><a id="ecoHome" class="eco-home" href="../" aria-label="Accueil : retour au portail Déplacements et Sorties PMR" title="Accueil de l'écosystème PMR"><span aria-hidden="true">⌂</span> Accueil</a>
         <div id="globalStats" class="sub">France • Détection de la zone…</div>
   <script>/* Bouton « Accueil » : inutile dans l'application native (Capacitor), où le portail web n'existe pas */
   (function(){try{var C=window.Capacitor;if(C&&(C.isNativePlatform?C.isNativePlatform():C.platform&&C.platform!=="web")){var a=document.getElementById("ecoHome");if(a)a.hidden=true;}}catch(e){}})();</script>
@@ -6615,10 +6617,9 @@
     async function queryOverpass(ql, signal, timeoutMs = 10000) {
       const endpoints = [
         "https://overpass-api.de/api/interpreter",                 // instance principale (FOSSGIS), souvent saturée
-        "https://overpass.private.coffee/api/interpreter",         // listées sur le wiki OSM (état vérifié en nov. 2026)
+        "https://overpass.private.coffee/api/interpreter",         // listées sur le wiki OSM (état vérifié en déc. 2026 ; kumi.systems = ancien nom de private.coffee)
         "https://ovp.dresel.systems/api/interpreter",              // instance Europe, gratuite (4 requêtes parallèles max)
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter"            // ancien miroir, gardé en dernier recours
+        "https://maps.vk.com/osm/tools/overpass/api/interpreter"   // VK Maps (ex-maps.mail.ru), listé sur le wiki OSM en déc. 2026
       ];
       if (signal?.aborted) return null;
       const body = "data=" + encodeURIComponent(ql);
@@ -11329,7 +11330,7 @@
     // COUVERTURE NATIONALE : PmrDataUpdater + couches carte + routage PMR + altimétrie
     // =====================================================================================
     const PMR_CFG = {
-      overpass: ["https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass-api.de/api/interpreter"],
+      overpass: ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter"],
       tabular: "https://tabular-api.data.gouv.fr/api/resources/",
       // Identifiants data.gouv.fr (vérifiés sur les pages des jeux de données). L'API tabulaire n'accepte pas
       // tous les fichiers (taille) : chaque source est donc testée et ignorée proprement si elle n'est pas disponible.

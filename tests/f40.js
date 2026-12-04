@@ -176,7 +176,7 @@ const recInit=()=>{
       parks:f.filter(x=>x.kind==='parking').map(x=>({id:x.id,src:x.src,sources:x.sources})), erp:f.filter(x=>x.kind==='erp').map(x=>({n:x.name,s:x.status})), fc:map.getSource('pmr-live-data').serialize().data.features.length}; });
     console.log('  store',JSON.stringify({n:st.n,w101:st.w101,w102:st.w102,steps:st.steps,cob:st.cob,k201:st.k201,k202:st.k202,tw:st.tw,bus:st.bus}),JSON.stringify(st.rep));
     ok(st.n>=10,'A2 données chargées',st.n);
-    ok(CFG.hosts[0]==='overpass.private.coffee'&&CFG.hosts.includes('overpass.kumi.systems'),'A3 bascule automatique du miroir Overpass',CFG.hosts.slice(0,4));
+    ok(CFG.hosts[0]==='overpass.private.coffee'&&CFG.hosts.includes('overpass-api.de'),'A3 bascule automatique du miroir Overpass',CFG.hosts.slice(0,4));
     ok(st.w101==='blocked','A4 trottoir 60 cm < fauteuil 70 cm → blocked',st.w101);
     ok(st.w102==='warning','A5 pente 4 % (limite 5 %) → warning',st.w102);
     ok(st.steps==='blocked'&&st.k201==='blocked','A6 escalier et bordure 8 cm > 2 cm → blocked',[st.steps,st.k201]);

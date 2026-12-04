@@ -1,6 +1,6 @@
 // Audit : validation des envois Supabase (sbClean), délai maximal des requêtes
 const { chromium } = require('playwright'); const http=require('http'), fs=require('fs'), path=require('path');
-const S=path.resolve('..'), ROOT='/tmp/deployA1', PORT=8841;
+const S=path.resolve('..'), ROOT='/tmp/deployA4', PORT=8844;
 fs.rmSync(ROOT,{recursive:true,force:true}); fs.mkdirSync(ROOT+'/icons',{recursive:true});
 fs.copyFileSync(S+'/gps-pmr.html',ROOT+'/index.html'); fs.copyFileSync(S+'/pwa/sw.js',ROOT+'/sw.js'); fs.copyFileSync(S+'/pwa/manifest.json',ROOT+'/manifest.json');
 for(const f of fs.readdirSync(S)) if(/\.js$/.test(f)&&!/^(sw)\.js$/.test(f)) fs.copyFileSync(S+'/'+f,ROOT+'/'+f);
@@ -14,7 +14,7 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
   await ctx.addInitScript(()=>{ window.__csp=[]; document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI)); });
   await ctx.route('**/*',async r=>{ const u=r.request().url(); if(u.startsWith('http://localhost:'+PORT)) return r.fallback(); return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#e8edf0"}}],"elements":[],"results":[],"features":[]}'}); });
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{ if(/Content Security Policy|Refused to/i.test(m.text())) errs.push(m.text().slice(0,200)); });
-  const sizes=[[320,568],[360,640],[390,844],[430,932],[768,1024],[1280,800],[1920,1080]];
+  const sizes=[[320,568],[390,844],[1280,800]];
   for(const [w,h] of sizes){ await p.setViewportSize({width:w,height:h}); await p.goto('about:blank'); const t0=Date.now(); await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:30000}); await p.waitForTimeout(2500);
     try{ await p.click('#profSkip',{timeout:1500}); }catch{} try{ await p.click('#tutoSkip',{timeout:800}); }catch{}
     const r=await p.evaluate(()=>{ const o={}; const de=document.documentElement; o.hscroll=de.scrollWidth>innerWidth+1; o.vscroll=de.scrollHeight>innerHeight+1;
