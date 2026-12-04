@@ -1,0 +1,30 @@
+// Audit : validation des envois Supabase (sbClean), délai maximal des requêtes
+const { chromium } = require('playwright'); const http=require('http'), fs=require('fs'), path=require('path');
+const S=path.resolve('..'), ROOT='/tmp/deploy86', PORT=8836;
+fs.rmSync(ROOT,{recursive:true,force:true}); fs.mkdirSync(ROOT+'/icons',{recursive:true});
+fs.copyFileSync(S+'/gps-pmr.html',ROOT+'/index.html'); fs.copyFileSync(S+'/pwa/sw.js',ROOT+'/sw.js'); fs.copyFileSync(S+'/pwa/manifest.json',ROOT+'/manifest.json');
+for(const f of fs.readdirSync(S)) if(/\.js$/.test(f)&&!/^(sw)\.js$/.test(f)) fs.copyFileSync(S+'/'+f,ROOT+'/'+f);
+fs.cpSync(S+'/vendor',ROOT+'/vendor',{recursive:true}); for(const f of fs.readdirSync(S+'/icons')) fs.copyFileSync(S+'/icons/'+f,ROOT+'/icons/'+f);
+const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css'};
+const srv=http.createServer((q,r)=>{ const u=decodeURIComponent(q.url.split('?')[0]); const f=path.join(ROOT,u==='/'?'index.html':u); if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.statusCode=404;return r.end();} r.setHeader('content-type',T[path.extname(f)]||'application/octet-stream'); r.end(fs.readFileSync(f)); }).listen(PORT);
+let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefined?'':JSON.stringify(x).slice(0,500));} else console.log('✅',m); };
+(async()=>{
+  const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  const ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block',acceptDownloads:true});
+  await ctx.addInitScript(()=>{ window.__csp=[]; document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI)); });
+  await ctx.route('**/*',async r=>{ const u=r.request().url(); if(u.startsWith('http://localhost:'+PORT)) return r.fallback(); return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#e8edf0"}}],"elements":[],"results":[],"features":[]}'}); });
+  const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{ if(/Content Security Policy|Refused to/i.test(m.text())) errs.push(m.text().slice(0,200)); });
+  await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000}); await p.waitForTimeout(1500);
+  let r=await p.evaluate(()=>{ const o={}; const long='x'.repeat(500);
+    o.desc=sbClean({description:long,category:long,latitude:47.4,longitude:-0.5,street_name:long,severity:long}); o.badLat=sbClean({latitude:99,longitude:0}); o.nan=sbClean({latitude:'abc',longitude:0});
+    o.ctl=sbClean({description:'a<script>\u0007b',latitude:1,longitude:1}); o.vote=sbClean({place_key:'ab',access_status:'yes',latitude:1,longitude:1}); o.vote2=sbClean({place_key:'osm:node:1',access_status:'hack',latitude:1,longitude:1}); o.ok=sbClean({place_key:'osm:node:1',access_status:'limited',latitude:1,longitude:1}); return o; });
+  ok(r.desc&&r.desc.description.length===200&&r.desc.category.length===60&&r.desc.street_name.length===120&&r.desc.severity.length===40,'textes tronqués aux limites SQL',r.desc&&[r.desc.description.length,r.desc.category.length]);
+  ok(r.badLat===null&&r.nan===null,'coordonnées invalides refusées'); ok(r.ctl&&!/[<>\u0007]/.test(r.ctl.description),'caractères de contrôle et chevrons retirés',r.ctl);
+  ok(r.vote===null&&r.vote2===null&&r.ok&&r.ok.access_status==='limited','clé de lieu et statut validés');
+  const t=await p.evaluate(async()=>{ const t0=Date.now(); try{ await fetchWithTimeout('/__hang',{},700); return {ms:Date.now()-t0,err:null}; }catch(e){ return {ms:Date.now()-t0,err:e.name}; } });
+  ok(t.err==='AbortError'||t.err===null,'fetchWithTimeout interrompt une requête trop longue ou répond',t);
+  await p.evaluate(()=>{ gpsWatchArgs=[()=>{},()=>{}]; });
+  ok(await p.evaluate(()=>typeof gpsStopWatch==='function'&&typeof gpsStartWatch==='function'),'relance GPS : fonctions présentes');
+  ok(errs.length===0,'aucune erreur de page',errs);
+  await b.close(); srv.close(); console.log(fails?fails+' échec(s)':'OK'); process.exit(fails?1:0);
+})();

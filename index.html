@@ -2721,6 +2721,25 @@
       }
     }
 
+    // Nettoie une ligne avant envoi à Supabase : mêmes limites que les contraintes SQL (texte tronqué, GPS valide). null = ligne refusée.
+    function sbClean(o) {
+      if (!o || typeof o !== "object") return null;
+      const t = (v, n) => v == null ? v : String(v).replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, n);
+      const out = { ...o };
+      if ("latitude" in out || "longitude" in out) {
+        out.latitude = Number(out.latitude); out.longitude = Number(out.longitude);
+        if (!isFinite(out.latitude) || !isFinite(out.longitude) || Math.abs(out.latitude) > 90 || Math.abs(out.longitude) > 180) return null;
+      }
+      if ("category" in out) out.category = t(out.category, 60) || "Obstacle";
+      if ("description" in out) out.description = t(out.description, 200) || "";
+      if ("street_name" in out) out.street_name = t(out.street_name, 120);
+      if ("severity" in out) out.severity = t(out.severity, 40);
+      if ("place_key" in out) { out.place_key = t(out.place_key, 120); if (!out.place_key || out.place_key.length < 3) return null; }
+      if ("place_name" in out) out.place_name = t(out.place_name, 160);
+      if ("access_status" in out && !["yes", "limited", "no"].includes(out.access_status)) return null;
+      return out;
+    }
+
     function saveCache(key, data) {
       try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data })); } catch {}
     }
@@ -4098,14 +4117,12 @@
       const sb = getSupabaseConfig();
       if (sb.enabled) {
         try {
-          await fetch(`${sb.url}/rest/v1/place_accessibility_votes`, {
+          const v = sbClean({ place_key: key, place_name: p.name, category: p.cat, latitude: p.lat, longitude: p.lon, access_status: status });
+          if (v) await fetchWithTimeout(`${sb.url}/rest/v1/place_accessibility_votes`, {
             method: "POST",
             headers: { ...supabaseHeaders(sb.key), "Prefer": "resolution=merge-duplicates" },
-            body: JSON.stringify({
-              place_key: key, place_name: p.name, category: p.cat,
-              latitude: p.lat, longitude: p.lon, access_status: status
-            })
-          });
+            body: JSON.stringify(v)
+          }, 8000);
         } catch {}
       }
     }
@@ -4118,9 +4135,9 @@
       const sb = getSupabaseConfig();
       if (sb.enabled && obs?.isSupabase) {
         try {
-          await fetch(`${sb.url}/rest/v1/rpc/confirm_obstacle`, {
+          await fetchWithTimeout(`${sb.url}/rest/v1/rpc/confirm_obstacle`, {
             method: "POST", headers: supabaseHeaders(sb.key), body: JSON.stringify({ target_id: id })
-          });
+          }, 8000);
         } catch {}
       }
     }
@@ -4136,9 +4153,9 @@
       const sb = getSupabaseConfig();
       if (sb.enabled && obs?.isSupabase) {
         try {
-          await fetch(`${sb.url}/rest/v1/rpc/resolve_obstacle`, {
+          await fetchWithTimeout(`${sb.url}/rest/v1/rpc/resolve_obstacle`, {
             method: "POST", headers: supabaseHeaders(sb.key), body: JSON.stringify({ target_id: id })
-          });
+          }, 8000);
         } catch {}
       }
       if (currentRoute) routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName);
@@ -5333,7 +5350,7 @@
       const worker = async () => {
         while (idx < list.length) {
           const u = list[idx++];
-          try { const r = await fetch(u); if (r.ok) ok++; } catch {}
+          try { const r = await fetchWithTimeout(u, {}, 15000); if (r.ok) ok++; } catch {}
           done++;
           if (done % 10 === 0 || done === list.length) st.textContent = `📥 ${done} / ${list.length} tuiles…`;
         }
@@ -5925,6 +5942,11 @@
           document.getElementById("gpsStatusLabel").textContent = "GPS indisponible";
           if (isNavigating) gpsHealthError(err);
           if (!lastFetchedZoneCenter) loadZoneData(DEFAULT_CENTER[1], DEFAULT_CENTER[0], false);
+          // Erreur temporaire (signal perdu, délai dépassé) : on relance le suivi, au plus une fois toutes les 8 s
+          if (err && err.code !== 1 && Date.now() - (window.__gpsRetryAt || 0) > 8000) {
+            window.__gpsRetryAt = Date.now();
+            setTimeout(() => { try { gpsStopWatch(); if (!document.hidden || isNavigating) gpsStartWatch(); } catch {} }, 1500);
+          }
         },
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
       ];
@@ -7878,22 +7900,24 @@
       const sb = getSupabaseConfig();
       if (sb.enabled) {
         try {
-          const res = await fetch(`${sb.url}/rest/v1/reported_obstacles`, {
+          const payload = sbClean({
+            id: obs.id,
+            category: opts.category || (det && det.category) || "Véhicule sur trottoir",
+            severity: "Passage impossible",
+            latitude: obs.lat,
+            longitude: obs.lon,
+            description: obs.description,
+            street_name: currentCommune || "Signalement France",
+            expires_at: new Date(obs.expires).toISOString(),
+            avoidance_radius_meters: 25
+          });
+          // Délai maximal de 8 s : un réseau mauvais ne doit jamais bloquer le signalement local
+          const res = payload ? await fetchWithTimeout(`${sb.url}/rest/v1/reported_obstacles`, {
             method: "POST",
             headers: { ...supabaseHeaders(sb.key), "Prefer": "return=representation" },
-            body: JSON.stringify({
-              id: obs.id,
-              category: opts.category || (det && det.category) || "Véhicule sur trottoir",
-              severity: "Passage impossible",
-              latitude: obs.lat,
-              longitude: obs.lon,
-              description: obs.description,
-              street_name: currentCommune || "Signalement France",
-              expires_at: new Date(obs.expires).toISOString(),
-              avoidance_radius_meters: 25
-            })
-          });
-          if (res.ok) obs.isSupabase = true;
+            body: JSON.stringify(payload)
+          }, 8000) : null;
+          if (res && res.ok) obs.isSupabase = true;
         } catch {}
       }
 
@@ -10552,7 +10576,7 @@
       urls.push(MAP_CLEAR_STYLE);
       urls = [...new Set(urls)].slice(0, 3000);
       let done = 0, ok = 0, i = 0;
-      const worker = async () => { while (i < urls.length) { const u = urls[i++]; try { const r = await fetch(u); if (r.ok) ok++; await r.arrayBuffer(); } catch {} onProg(++done, urls.length); } };
+      const worker = async () => { while (i < urls.length) { const u = urls[i++]; try { const r = await fetchWithTimeout(u, {}, 15000); if (r.ok) ok++; await r.arrayBuffer(); } catch {} onProg(++done, urls.length); } };
       await Promise.all(Array.from({ length: 4 }, worker));      // 4 requêtes en parallèle au maximum
       return { ok: ok > 0, n: ok, total: urls.length };
     }
