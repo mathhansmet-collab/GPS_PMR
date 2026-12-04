@@ -448,6 +448,16 @@
     #profDlg .prof-opt { display: block; width: 100%; min-height: 64px; font-size: 17px; text-align: left; margin: 8px 0; }
     #profDlg .prof-opt[aria-pressed="true"] { outline: 3px solid #007aff; font-weight: 700; }
     #profDlg input[type=number] { width: 100%; font-size: 22px; min-height: 52px; }
+    /* Accessibilité : lien d'évitement, contraste renforcé, mode « couleurs forcées » de Windows */
+    .skip-link { position: fixed; left: 8px; top: -70px; z-index: 100000; background: #0a84ff; color: #fff; padding: 12px 16px; border-radius: 10px; font-weight: 700; text-decoration: none; }
+    .skip-link:focus { top: 8px; }
+    #pmrLayerChk { width: auto; }
+    @media (prefers-contrast: more) { :root { --border: #4b5563; } button, input, select, textarea { border-width: 2px; } }
+    @media (forced-colors: active) {
+      button, .chip, .pill-bar, input, select, textarea, dialog { border: 1px solid ButtonText; }
+      :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+      .maint-bar { border: 1px solid CanvasText; } .maint-bar i { forced-color-adjust: none; } .lift-blink, #slipBar .slip { forced-color-adjust: none; }
+    }
     /* Aperçu visuel (Mapillary / Street View) */
     .pv-box { margin-top: 6px; font-size: 12px; } .pv-box img { display: block; width: 100%; max-width: 256px; height: auto; border-radius: 8px; background: #e5e7eb; }
     .pv-sv { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid #0a84ff; color: #0a84ff; background: transparent; text-decoration: none; font-weight: 700; font-size: 13px; }
@@ -1489,6 +1499,7 @@
   </style>
 </head>
 <body>
+<a class="skip-link" href="#map" onclick="event.preventDefault(); try { const c = document.querySelector('.maplibregl-canvas'); if (c) c.focus(); } catch {}">Aller à la carte</a>
   <div id="map" role="region" aria-label="Carte interactive GPS PMR"><div id="mapSnap" aria-hidden="true"></div></div>
   <script>/* Rechargement instantané : dernière image de la carte affichée dès le premier rendu (retirée dès que la vraie carte est prête) */
   (function(){try{var s=JSON.parse(localStorage.getItem("gps_pmr_snap_v2")||"null"),c=JSON.parse(localStorage.getItem("gps_pmr_cam_v1")||"null"),d=document.getElementById("mapSnap");
