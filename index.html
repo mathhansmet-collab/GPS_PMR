@@ -6658,8 +6658,10 @@
             if (started === 1) start(1);                          // le 1er a échoué vite : on enchaîne tout de suite
             else if (failed >= 2 && started === 2) {
               started++;
-              attempt(endpoints[2]).then(finish, () =>
-                attempt(endpoints[3]).then(finish, () => attempt(endpoints[4]).then(finish, () => finish(null))));   // miroirs de secours en cascade
+              // [Maintenance 06/12/2026] cascade sur les miroirs restants. Avant : endpoints[4] (inexistant) envoyait un POST
+              // vers « …/GPS_PMR/undefined » quand tous les miroirs échouaient.
+              const cascade = i => i < endpoints.length ? attempt(endpoints[i]).then(finish, () => cascade(i + 1)) : finish(null);
+              cascade(2);
             }
           });
         };
@@ -11330,7 +11332,10 @@
     // COUVERTURE NATIONALE : PmrDataUpdater + couches carte + routage PMR + altimétrie
     // =====================================================================================
     const PMR_CFG = {
-      overpass: ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter"],
+      // [Maintenance 06/12/2026] 2 miroirs de secours ajoutés (testés depuis le site : overpass-api.de ne répondait plus) ;
+      // ils ne sont appelés qu'en cas d'échec des précédents (essais en cascade, jamais tous en même temps).
+      overpass: ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter",
+                 "https://ovp.dresel.systems/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter"],
       tabular: "https://tabular-api.data.gouv.fr/api/resources/",
       // Identifiants data.gouv.fr (vérifiés sur les pages des jeux de données). L'API tabulaire n'accepte pas
       // tous les fichiers (taille) : chaque source est donc testée et ignorée proprement si elle n'est pas disponible.
