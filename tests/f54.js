@@ -35,7 +35,7 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   ok(r&&/^🚻 1 toilette PMR · Cimetière de l'Est \(\d+ m\)$/.test(r.txt),'texte court sans « Toilettes : » répété',r&&r.txt);
   ok(r&&r.fits&&r.ws==='normal'&&r.lines<=2,'bulle : texte entièrement dans le cadre, retour à la ligne, ≤ 2 lignes',r);
   const o=r&&r.order, ia=o&&o.indexOf('routeAlts'), it=o&&o.indexOf('routeToiletsBar'), ie=o&&o.indexOf('routeElevationBar');
-  ok(ia>=0&&it===ia+1&&it<ie,'bloc toilettes juste sous les cartes d\'itinéraire, avant dénivelé / batterie / météo',o);
+  ok(ia>=0&&it===ia+2&&o[ia+1]==='altCompare'&&it<ie,'bloc toilettes juste sous les cartes d\'itinéraire, avant dénivelé / batterie / météo',o);
   // texte long : pas de débordement
   await E(()=>{ document.querySelector('#routeToiletsBar button').innerHTML='🚻 <b>12 toilettes PMR</b> · la plus proche : Aire de service très longue Boulevard du Maréchal de Lattre de Tassigny (118 m)'; });
   ok(await E(()=>{ const b=document.querySelector('#routeToiletsBar button'); return b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().right<=window.innerWidth; }),'texte très long : reste dans le cadre');

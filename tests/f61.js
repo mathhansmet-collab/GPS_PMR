@@ -48,7 +48,7 @@ let adresseMode='ok', adresseCalls=[], vcalls2=[];
   ok(mods.sv==='object'&&mods.he==='object','modules street-voice + habit-engine chargés',mods);
   ok(bad404.length===0,'aucun 404 (modules en cache SW)',bad404);
   const sw=await E(async()=>{ const ks=await caches.keys(); const k=ks.find(x=>/gps-pmr-app-v/.test(x)); const c=await caches.open(k); const reqs=await c.keys(); return {k,sv:reqs.some(r=>/street-voice\.js/.test(r.url)),he:reqs.some(r=>/habit-engine\.js/.test(r.url))}; }).catch(()=>null);
-  ok(!sw||(sw.k==='gps-pmr-app-v35'&&sw.sv&&sw.he),'cache SW v16 contient les 2 modules',sw);
+  ok(!sw||(sw.k==='gps-pmr-app-v37'&&sw.sv&&sw.he),'cache SW v16 contient les 2 modules',sw);
 
   // ===== F1 : annonces de guidage =====
   const lat0=47.47, lon0=-0.56, k=111320, cl=Math.cos(lat0*Math.PI/180), dLon=m=>m/(k*cl);

@@ -478,6 +478,9 @@
     /* Vigilance glissance, carnet d'entretien, ascenseurs en panne */
     #slipBar .slip { border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-weight: 700; font-size: 13px; line-height: 1.35; color: #fff; }
     #slipBar .slip small { display: block; font-weight: 400; opacity: .95; margin-top: 2px; }
+    .alt-compare { margin: 6px 0; padding: 10px 12px; border: 2px solid #0b3d91; border-radius: 12px; background: #eef4ff; color: #0a1f44; font-size: 15px; line-height: 1.4; }
+    .alt-compare button { margin-top: 8px; min-height: 48px; width: 100%; font-weight: 700; }
+    @media (prefers-color-scheme: dark) { .alt-compare { background: #0f2547; color: #eaf1ff; border-color: #8ab4ff; } }
     .wc-range { width: 100%; min-height: 48px; accent-color: #0b3d91; }
     #slipBar .slip-warn { background: #d97706; } #slipBar .slip-bad { background: #dc2626; }
     #settingsBtn { position: relative; }
@@ -2208,6 +2211,7 @@
         <div id="rainAdvice" style="display:none;" aria-live="polite"></div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;"><button onclick="quickShare()" aria-label="Partager mon trajet à un proche en un geste">📡 Partager mon trajet</button></div>
         <div id="routeAlts" class="alts" role="radiogroup" aria-label="Choix de l'itinéraire" style="display:none;"></div>
+        <div id="altCompare" class="alt-compare" role="status" aria-live="polite" hidden></div>
         <div id="routeToiletsBar" style="margin-bottom:8px;"></div>
         <div id="routeElevationBar" class="row" style="flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
         <div id="slopeGauge" aria-live="polite"></div>
@@ -8689,11 +8693,11 @@
       }
       return true;
     }
-    function resetVariants() { variants.token++; variants.list = []; variants.sel = "balanced"; variants.rain = null; variants.rainy = false; try { if (MM.abort) MM.abort.abort(); MM.status = "idle"; MM.notes = []; MapEngine.clearMulti(map); } catch {} renderAlts(); drawAltLines(); }
+    function resetVariants() { variants.done = false; variants.token++; variants.list = []; variants.sel = "balanced"; variants.rain = null; variants.rainy = false; try { if (MM.abort) MM.abort.abort(); MM.status = "idle"; MM.notes = []; MapEngine.clearMulti(map); } catch {} renderAlts(); drawAltLines(); }
 
     async function loadRouteAlternatives(origin, lat, lon, main, mainDistM) {
       const token = ++variants.token;
-      variants.sel = "balanced";
+      variants.sel = "balanced"; variants.done = false;
       variants.list = [{ ...ALT_DEFS[0], coords: main.coords, steps: main.steps, timeSec: main.timeSec, lengthM: mainDistM, alerts: null, analysis: null, score: null }];
       renderAlts();
       const maxGrade = getWc().maxSlope;
@@ -8718,10 +8722,86 @@
         if (token !== variants.token) return;
         renderAlts();
       }
+      variants.done = true; renderAlts();
+    }
+    // ---- Comparateur : pente max, part d'enrobé lisse (tags OSM `surface` connus), phrase en langage naturel ----
+    const SURF_SMOOTH = /^(asphalt|paved|concrete|concrete:plates|concrete:lanes|metal|paving_stones:flattened)$/, SURF_ROUGH = /^(cobblestone|sett|unhewn_cobblestone|gravel|fine_gravel|pebblestone|dirt|earth|ground|grass|sand|mud|unpaved|wood|rock|woodchips)(:|$)/;
+    function slopeMaxOf(geo) { try { const S = geo && geo._slope; if (!S || !S.ds || S.ds.length < 3) return null; let m = 0; slopeSegments(S.ds, S.zs, 99).forEach(x => { m = Math.max(m, Math.abs(x.g)); }); return m; } catch { return null; } }
+    function surfaceBins(coords, feats) {
+      const geo = makeRouteGeo(coords), n = Math.max(1, Math.ceil(geo.total / 25)), bins = new Uint8Array(n);       // 0 inconnu, 1 lisse, 2 correct (pavés plats…), 3 irrégulier
+      feats.forEach(f => {
+        const sf = String((f.properties || {}).surface || "").toLowerCase(); if (!sf || !f.geometry) return;
+        const cls = SURF_ROUGH.test(sf) ? 3 : SURF_SMOOTH.test(sf) ? 1 : 2;
+        const pts = f.geometry.type === "Point" ? [f.geometry.coordinates] : f.geometry.coordinates;
+        pts.forEach(c => { const q = projectOnRoute(geo, c[1], c[0], -1e9); if (q.off > 10) return;
+          for (let b = Math.max(0, Math.floor((q.along - 12) / 25)); b <= Math.min(n - 1, Math.floor((q.along + 12) / 25)); b++) if (cls > bins[b]) bins[b] = cls; });
+      });
+      let known = 0, smooth = 0, rough = 0; bins.forEach(c => { if (c) known++; if (c === 1) smooth++; if (c === 3) rough++; });
+      return { n, known, smooth, rough, coverage: known / n };
+    }
+    async function surfaceProfile(coords) {
+      try {
+        if (typeof PmrDataUpdater === "undefined" || !coords || coords.length < 2) return null;
+        await Promise.race([PmrDataUpdater.loadCorridor(coords), new Promise(r => setTimeout(r, 9000))]);
+        let minLa = 90, maxLa = -90, minLo = 180, maxLo = -180; coords.forEach(c => { minLa = Math.min(minLa, c[1]); maxLa = Math.max(maxLa, c[1]); minLo = Math.min(minLo, c[0]); maxLo = Math.max(maxLo, c[0]); });
+        const m = 0.0002, feats = []; PmrDataUpdater.store.forEach(f => {
+          const p = f.properties || {}; if (!p.surface || !f.geometry) return;
+          const pts = f.geometry.type === "Point" ? [f.geometry.coordinates] : f.geometry.coordinates;
+          if (pts.some(c => c[1] > minLa - m && c[1] < maxLa + m && c[0] > minLo - m && c[0] < maxLo + m)) feats.push(f);
+        });
+        return surfaceBins(coords, feats);
+      } catch { return null; }
+    }
+    async function variantSurface(v, token) { v.surf = await surfaceProfile(v.coords); if (token == null || token === variants.token) renderAlts(); }
+    function altSummary(v, ref) {
+      if (!v || !ref || v === ref) return "";
+      const dd = Math.round(v.lengthM - ref.lengthM), dt = Math.round((v.timeSec - ref.timeSec) / 60), sg = n => (n > 0 ? "+" : "−");
+      const head = v.key === "safe" ? "Itinéraire confort" : `Itinéraire « ${v.label.toLowerCase()} »`;
+      const delta = Math.abs(dd) < 30 && dt === 0 ? "même distance et même durée" : `${Math.abs(dd) < 30 ? "même distance" : sg(dd) + fmtDist(Math.abs(dd))} (${dt === 0 ? "durée identique" : sg(dt) + Math.abs(dt) + " min"})`;
+      const gains = [];
+      const S = v.surf, R = ref.surf;
+      if (S && S.coverage >= 0.3 && S.known) {
+        const sp = Math.round(S.smooth / S.known * 100), rp = Math.round(S.rough / S.known * 100);
+        gains.push(rp === 0 && sp >= 90 ? `${sp} % d'enrobé lisse` : `${sp} % d'enrobé lisse${rp ? " et " + rp + " % de sol irrégulier" : ""}`);
+        if (R && R.coverage >= 0.3 && R.known) { const rr = Math.round(R.rough / R.known * 100); if (rr - rp >= 5) gains[gains.length - 1] += ` (contre ${rr} % de sol irrégulier)`; }
+        gains[gains.length - 1] += ` sur les tronçons renseignés (${Math.round(S.coverage * 100)} % du trajet)`;
+      }
+      if (v.maxGrade != null) {
+        const g = Math.round(v.maxGrade), rg = ref.maxGrade != null ? Math.round(ref.maxGrade) : null;
+        gains.push(g <= 4 ? "aucune pente supérieure à 4 %" : `pente max ${g} %`); if (rg != null && rg - g >= 1) gains[gains.length - 1] += ` (contre ${rg} %)`;
+      }
+      const hv = a => (a || []).filter(x => (x.severity || 1) >= 2).length;
+      if (v.alerts && ref.alerts) { const d = hv(ref.alerts) - hv(v.alerts); if (d > 0) gains.push(`${d} point${d > 1 ? "s" : ""} de vigilance en moins`); else if (d < 0) gains.push(`${-d} point${d < -1 ? "s" : ""} de vigilance en plus`); }
+      const pc = (x, k) => x && x.coverage >= 0.3 && x.known ? Math.round(x[k] / x.known * 100) : null, hvN = a => (a || []).filter(x => (x.severity || 1) >= 2).length;
+      const differs = (pc(S, "smooth") != null && pc(R, "smooth") != null && Math.abs(pc(S, "smooth") - pc(R, "smooth")) >= 5) || (pc(S, "rough") != null && pc(R, "rough") != null && Math.abs(pc(S, "rough") - pc(R, "rough")) >= 5)
+        || (v.maxGrade != null && ref.maxGrade != null && Math.abs(Math.round(v.maxGrade) - Math.round(ref.maxGrade)) >= 1) || (v.alerts && ref.alerts && hvN(v.alerts) !== hvN(ref.alerts))
+        || (!R && !!S) || (ref.maxGrade == null && v.maxGrade != null && false);
+      if (!differs && (R || ref.maxGrade != null) && v.analysis && ref.analysis) gains.length = 0;
+      if (!gains.length) return `${head} : ${delta}. ${v.analysis ? "Aucune différence mesurable sur les pentes ou les obstacles." : "Analyse en cours…"}`;
+      return `${head} : ${delta}, ${dd > 30 || dt > 0 ? "mais" : "avec"} ${gains.join(" et ")}.`;
+    }
+    function comfortCandidate(sel) {
+      const L = variants.list.filter(v => v.key !== "tram" && v.key !== "multi"), safe = L.find(v => v.key === "safe");
+      if (safe) return safe;
+      const sc = L.filter(v => v.score != null && v !== sel); if (!sc.length) return null;
+      const b = sc.reduce((a, c) => (c.score > a.score ? c : a)); return (sel && sel.score != null && b.score <= sel.score) ? null : b;
+    }
+    function renderAltCompare() {
+      const el = gid("altCompare"); if (!el) return;
+      const L = variants.list;
+      if (!currentRoute || activeTransportTab === "car" || !L.length || isNavigating) { el.hidden = true; el.innerHTML = ""; return; }
+      const sel = L.find(v => v.key === variants.sel) || L[0], cand = comfortCandidate(sel);
+      if (!cand) { el.hidden = !variants.done; el.innerHTML = variants.done ? "✅ Aucune alternative plus confortable trouvée : cet itinéraire est déjà le plus confortable disponible." : ""; return; }
+      const ref = cand === sel ? (L.find(v => v.key === "balanced") || L[0]) : sel;
+      const txt = altSummary(cand, ref);
+      el.innerHTML = `<span>🛡️ ${escapeHTML(txt || "Analyse de l'alternative confort en cours…")}</span>` + (cand !== sel ? `<button type="button" class="primary" onclick="selectRouteVariant('${cand.key}')">Choisir l'itinéraire ${cand.key === "safe" ? "confort" : escapeHTML(cand.label.toLowerCase())}</button>` : "");
+      el.hidden = false;
     }
     async function analyzeVariant(v) {
       const wc = getWc(), geo = makeRouteGeo(v.coords);
       const [slopes, haz] = await Promise.all([computeSlopeAlerts(geo, wc).catch(() => null), fetchHazardAlerts(geo, wc).catch(() => null)]);
+      v.maxGrade = slopeMaxOf(geo);
+      variantSurface(v, variants.token);
       v.analysis = { slopes: slopes ? "ok" : "unavailable", hazards: haz ? "ok" : "unavailable", unknownKerbs: haz ? haz.unknownKerbs : 0 };
       v.alerts = [...(slopes || []), ...(haz ? haz.alerts : [])].sort((a, b) => a.along - b.along);
       v.score = comfortScore(v.alerts, v.analysis, v.steps);
@@ -8729,7 +8809,7 @@
     function variantAnalysisDone(route) {
       const key = route.variantKey || "balanced";
       const v = variants.list.find(x => x.key === key);
-      if (v && route === currentRoute) { v.alerts = route.alerts; v.analysis = route.analysis; v.score = comfortScore(route.alerts, route.analysis, route.steps); }
+      if (v && route === currentRoute) { v.alerts = route.alerts; v.analysis = route.analysis; v.score = comfortScore(route.alerts, route.analysis, route.steps); v.maxGrade = routeMaxGrade(route); if (!v.surf) variantSurface(v, variants.token); }
       renderAlts();
     }
     function renderAlts() {
@@ -8740,6 +8820,7 @@
     function _renderAltsNow() {
       const box = gid("routeAlts"); if (!box) return;
       const L = variants.list;
+      try { renderAltCompare(); } catch {}
       if (L.length < 2) { box.style.display = "none"; box.innerHTML = ""; return; }
       const base = L[0];
       const scored = L.filter(v => v.score != null);
