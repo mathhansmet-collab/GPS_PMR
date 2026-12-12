@@ -12232,18 +12232,31 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     async function shareNative() { try { await navigator.share({ title: "Trajet accessible", text: "Trajet vers " + (currentRoute && currentRoute.destName || "ma destination"), url: gid("shareUrl").value }); } catch {} }
     // Ouverture d'un lien reçu → l'itinéraire est calculé depuis VOTRE position avec VOS réglages. Deux formats acceptés :
     //   • trajet partagé GPS PMR : ?i=lat,lon&n=Nom
-    //   • passerelle Roule & Sors : ?dest_lat=LAT&dest_lon=LON&dest_name=NOM&dest_addr=ADRESSE
+    //   • passerelle Roule & Sors : ?lat=LAT&lon=LON&name=NOM&addr=ADRESSE&profile=manual|assist|electric&parking=LAT,LON|LIBELLÉ
+    //     (ancien format ?dest_lat=…&dest_lon=…&dest_name=…&dest_addr=… toujours compris)
     function pmrHandleSharedLink() {
       let q; try { q = new URLSearchParams(location.search); } catch { return; }
-      let lat, lon, name = "", addr = "", fromRS = false;
+      let lat, lon, name = "", addr = "", fromRS = false, prof = null, parking = null;
       const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(q.get("i") || "");
       const NUM = /^-?\d{1,3}(?:\.\d+)?$/;
+      const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+      const qLat = q.get("lat") ?? q.get("dest_lat"), qLon = q.get("lon") ?? q.get("dest_lon");
       if (m) { lat = +m[1]; lon = +m[2]; name = q.get("n") || "Destination partagée"; }
-      else if (NUM.test(q.get("dest_lat") || "") && NUM.test(q.get("dest_lon") || "")) {
+      else if (NUM.test(qLat || "") && NUM.test(qLon || "")) {
         fromRS = true;
-        lat = +q.get("dest_lat"); lon = +q.get("dest_lon");
-        addr = (q.get("dest_addr") || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 120);
-        name = (q.get("dest_name") || "").trim() || addr || "Destination Roule & Sors";
+        lat = +qLat; lon = +qLon;
+        addr = clean(q.get("addr") ?? q.get("dest_addr"), 120);
+        name = clean(q.get("name") ?? q.get("dest_name"), 80) || addr || "Destination Roule & Sors";
+        // Profil fauteuil choisi dans Roule & Sors (3e roue / assistance électrique → profil électrique de GPS PMR)
+        prof = { manual: "manual", manuel: "manual", assist: "electric", electric: "electric", elec: "electric" }[q.get("profile")] || null;
+        // Parking PMR de la fiche : « lat,lon|libellé » ou simple libellé
+        const pk = clean(q.get("parking"), 160);
+        if (pk) {
+          const pm = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)\|?(.*)$/.exec(pk);
+          parking = pm && Math.abs(+pm[1]) <= 90 && Math.abs(+pm[2]) <= 180
+            ? { lat: +pm[1], lon: +pm[2], label: clean(pm[3], 100) || "Parking PMR" }
+            : { label: pk.slice(0, 100) };
+        }
       } else return;
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
       name = String(name).replace(/[\u0000-\u001f]/g, " ").slice(0, 60);
@@ -12254,12 +12267,33 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         try { switchTab("map"); } catch {}
         const dest = gid("destInput"); if (dest) dest.value = name;
         try { if (typeof a11y !== "undefined" && a11y.simple) { gid("simpleInput").value = name; gid("simpleSummary").textContent = "⏳ Calcul de l'itinéraire…"; } } catch {}
+        if (prof && prof !== profile) { try { setProfile(prof); } catch {} }   // aucun trajet en cours : pas de recalcul
+        if (parking && parking.lat != null) pmrShowLinkedParking(parking, { lat, lon, name });
         setStatus(fromRS
-          ? "🎉 Depuis Roule & Sors : " + name + (addr && addr !== name ? " (" + addr + ")" : "") + " — calcul depuis votre position…"
+          ? "🎉 Depuis Roule & Sors : " + name + (addr && addr !== name ? " (" + addr + ")" : "")
+            + (prof ? " · fauteuil " + (prof === "electric" ? "électrique / assisté" : "manuel") : "")
+            + (parking ? " · 🅿️ " + parking.label : "") + " — calcul depuis votre position…"
           : "🔗 Trajet partagé : calcul depuis votre position…", "info");
         routeTo(lat, lon, name).catch(() => {});
       };
       setTimeout(go, 1200);
+    }
+
+    // Parking PMR transmis par Roule & Sors : repère sur la carte + « y aller en voiture puis finir en fauteuil »
+    let linkedParkingMarker = null;
+    function pmrShowLinkedParking(p, dest) {
+      try {
+        if (linkedParkingMarker) linkedParkingMarker.remove();
+        const el = document.createElement("div"); el.className = "pk-pin street"; el.textContent = "P PMR";
+        el.setAttribute("role", "img"); el.setAttribute("aria-label", "Parking PMR : " + p.label);
+        const box = document.createElement("div");
+        const t = document.createElement("b"); t.textContent = "🅿️ " + p.label; box.append(t, document.createElement("br"));
+        const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "🚗 Y aller en voiture, puis fauteuil";
+        btn.onclick = () => routeTo(p.lat, p.lon, "Parking PMR (" + p.label + ")", { isParkingRoute: true, finalDestName: dest.name, finalDestLat: dest.lat, finalDestLon: dest.lon }).catch(() => {});
+        box.append(btn);
+        linkedParkingMarker = new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat])
+          .setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(box)).addTo(map);
+      } catch {}
     }
 
     // ---------- Météo avant le départ ----------
