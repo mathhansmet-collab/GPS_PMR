@@ -105,7 +105,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   const errs=[];
   const mk=async(w,h)=>{
     const log=[]; const ctx=await browser.newContext({geolocation:{latitude:lat0,longitude:lon0},permissions:['geolocation'],viewport:{width:w,height:h}});
-    await ctx.addInitScript(initScript);
+    await ctx.addInitScript(initScript); await ctx.addInitScript(()=>{ try{localStorage.setItem('gps_pmr_lit_mode','never');}catch{} });
     const p=await ctx.newPage(); p.on('pageerror',e=>errs.push('PAGEERROR '+e.message)); await mock(p,log);
     await p.goto('file://'+HTML); await p.waitForTimeout(3000);
     await p.evaluate(({S,T})=>{ irigoTramStops=S; irigoTramFeatures=[T]; },{S:STOPS,T:TRAMLINE});

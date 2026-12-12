@@ -1765,6 +1765,8 @@
     <div class="pill-bar" id="layerToggles" role="group" aria-label="Filtres de la carte">
       <button class="chip active" data-layer="parking" onclick="toggleMapLayer('parking', this)">🅿️ Parkings</button>
       <button class="chip active" data-layer="toilet" onclick="toggleMapLayer('toilet', this)">🚻 Toilettes PMR</button>
+      <button class="chip" id="chipBench" data-poi="bench" aria-pressed="false" onclick="toggleComfortPoi('bench', this)">🪑 Bancs</button>
+      <button class="chip" id="chipShelter" data-poi="shelter" aria-pressed="false" onclick="toggleComfortPoi('shelter', this)">☂️ Abris</button>
       <button class="chip active" data-layer="restaurant" onclick="toggleMapLayer('restaurant', this)">🍽️ Restos</button>
       <button class="chip active" data-layer="bar" onclick="toggleMapLayer('bar', this)">🍻 Bars</button>
       <button class="chip active" data-layer="venue" onclick="toggleMapLayer('venue', this)">🎭 Spectacles</button>
@@ -1787,6 +1789,8 @@
     <b class="leg-sec">Types de lieux</b>
     <span><i class="dot" style="background:#0b5fd1;"></i>Parking PMR</span>
     <span><i class="dot" style="background:#0e7490;"></i>Toilettes PMR</span>
+    <span><i class="dot" style="background:#a16207;border:2px solid #fff;"></i>Banc (si activé)</span>
+    <span><i class="dot" style="background:#6d28d9;border:2px solid #fff;"></i>Abri (si activé)</span>
     <span><i class="dot" style="background:#047857;"></i>Pharmacie</span>
     <span><i class="dot" style="background:#be123c;"></i>Médecin / Santé</span>
     <span><i class="dot" style="background:#b45309;"></i>Supermarché</span>
@@ -2212,7 +2216,7 @@
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;"><button onclick="quickShare()" aria-label="Partager mon trajet à un proche en un geste">📡 Partager mon trajet</button></div>
         <div id="routeAlts" class="alts" role="radiogroup" aria-label="Choix de l'itinéraire" style="display:none;"></div>
         <div id="altCompare" class="alt-compare" role="status" aria-live="polite" hidden></div>
-        <div id="routeToiletsBar" style="margin-bottom:8px;"></div>
+        <div id="routeToiletsBar" style="margin-bottom:8px;"></div><div id="routeComfortBar" class="sub" role="status" aria-live="polite" style="margin-bottom:8px;"></div>
         <div id="routeElevationBar" class="row" style="flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
         <div id="slopeGauge" aria-live="polite"></div>
         <div class="batt-slot" data-scope="route" style="margin-bottom:6px;"></div>
@@ -2283,6 +2287,12 @@
           <div class="acc-fields" style="display:flex; flex-direction:column; gap:8px;">
             <div style="display:flex; flex-direction:column; gap:8px;">
               <label class="pmr-check"><input id="wcAvoidCobbles" type="checkbox" onchange="setAvoidCobbles(this.checked)" /><span><b>Éviter pavés et revêtements irréguliers</b><small id="cobbleHint">Le calcul d'itinéraire pénalise au maximum les sols dégradés.</small></span></label>
+              <label class="wc-field sub">🌙 Rues éclairées
+                <select id="litMode" onchange="setLitMode(this.value)" aria-describedby="litHint" style="min-height:48px;">
+                  <option value="auto">Automatique (la nuit, 20 h – 7 h)</option>
+                  <option value="always">Toujours privilégier</option>
+                  <option value="never">Ne pas tenir compte</option>
+                </select><small id="litHint" class="sub">Le calcul d'itinéraire préfère les voies éclairées (tag OSM lit). Actif : <b id="litState">non</b>.</small></label>
               <label class="pmr-check"><input id="wcStrict" type="checkbox" onchange="setStrict(this.checked)" /><span><b>Exclusion stricte des escaliers et ressauts infranchissables</b><small>Les escaliers et bordures au-dessus de votre limite sont contournés au recalcul ; sinon l'itinéraire est signalé comme non praticable.</small></span></label>
               <label class="wc-field sub">Largeur minimale de passage / fauteuil : <b id="wcWidthOut">70</b> cm
                 <input id="wcWidthR" class="wc-range" type="range" min="40" max="120" step="1" value="70" oninput="wcSlide('wcWidth', this.value)" onchange="wcSlideCommit()" aria-label="Largeur du fauteuil en centimètres" />
@@ -3717,6 +3727,95 @@
       } catch (e) { console.warn("np-obs", e && e.message); }
     }
     { const _base = renderMapSourcesAndLayersNow; renderMapSourcesAndLayersNow = function () { try { _base(); } finally { try { npDrawObstacles(); } catch (e) { console.warn("np-obs", e && e.message); } try { mapBuildings3D(); } catch {} } }; }
+
+    // =====================================================================================
+    // ÉCLAIRAGE (lit=yes) + MOBILIER DE CONFORT : bancs et abris (OSM), affichés à la demande sur la carte et le long du trajet
+    // =====================================================================================
+    const LIT_KEY = "gps_pmr_lit_mode", COMFORT_KEY = "gps_pmr_comfort_poi";
+    function litMode() { try { const m = localStorage.getItem(LIT_KEY); return m === "always" || m === "never" ? m : "auto"; } catch { return "auto"; } }
+    function isNightNow(d) { const h = (d || new Date()).getHours(); return h >= 20 || h < 7; }
+    function litActive() { const m = litMode(); return m === "always" || (m === "auto" && isNightNow()); }
+    function litSync() { const sel = gid("litMode"), st = gid("litState"); if (sel) sel.value = litMode(); if (st) st.textContent = litActive() ? "oui" : "non"; }
+    function setLitMode(v) { try { localStorage.setItem(LIT_KEY, v); } catch {} litSync(); if (currentRoute && activeTransportTab !== "car" && !isNavigating) routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName); }
+
+    const COMFORT = { on: (() => { try { const r = JSON.parse(localStorage.getItem(COMFORT_KEY)); return { bench: !!(r && r.bench), shelter: !!(r && r.shelter) }; } catch { return { bench: false, shelter: false }; } })(), feats: new Map(), cells: new Set(), route: null, t: 0, seq: 0 };
+    function comfortKind(t) {
+      if (t.amenity === "bench" || t.bench === "yes" || t.leisure === "picnic_table") return "bench";
+      if (t.amenity === "shelter" || t.shelter === "yes" || (t.public_transport === "platform" && t.shelter !== "no" && t.covered === "yes")) return "shelter";
+      return null;
+    }
+    function comfortAddElements(els) {
+      let add = 0;
+      (els || []).forEach(e => {
+        const t = e.tags || {}, k = comfortKind(t), c = e.type === "node" ? { lat: e.lat, lon: e.lon } : e.center; if (!k || !c || c.lat == null) return;
+        const id = e.type[0] + e.id; if (COMFORT.feats.has(id)) return;
+        COMFORT.feats.set(id, { type: "Feature", id: COMFORT.feats.size + 1, geometry: { type: "Point", coordinates: [c.lon, c.lat] }, properties: { kind: k, name: String(t.name || (k === "bench" ? "Banc" : "Abri")).slice(0, 60), roof: t.covered === "yes" || t.shelter_type ? 1 : 0 } }); add++;
+      });
+      return add;
+    }
+    function comfortFC() { return { type: "FeatureCollection", features: [...COMFORT.feats.values()].filter(f => COMFORT.on[f.properties.kind]) }; }
+    function comfortDraw() {
+      if (typeof map === "undefined" || !map || typeof map.addSource !== "function" || !map.isStyleLoaded || !map.isStyleLoaded()) return;
+      try {
+        const data = comfortFC();
+        if (map.getSource("comfort-poi")) { map.getSource("comfort-poi").setData(data); return; }
+        map.addSource("comfort-poi", { type: "geojson", data });
+        map.addLayer({ id: "comfort-poi-layer", type: "circle", source: "comfort-poi", minzoom: 14, paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 6, 18, 12], "circle-color": ["match", ["get", "kind"], "bench", "#a16207", "#6d28d9"],
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
+        map.on("click", "comfort-poi-layer", ev => { const f = ev.features && ev.features[0]; if (!f) return; const p = f.properties;
+          new maplibregl.Popup({ closeButton: true }).setLngLat(f.geometry.coordinates).setText((p.kind === "bench" ? "🪑 " : "☂️ ") + p.name).addTo(map); });
+      } catch (e) { console.warn("comfort-poi", e && e.message); }
+    }
+    { const _b = renderMapSourcesAndLayersNow; renderMapSourcesAndLayersNow = function () { try { _b(); } finally { try { comfortDraw(); } catch {} } }; }
+    function comfortQL(body) { return `[out:json][timeout:20];(${body});out center 400;`; }
+    function comfortFilters(area) {
+      const w = [];
+      if (COMFORT.on.bench) w.push(`node${area}["amenity"="bench"];`, `node${area}["highway"="bus_stop"]["bench"="yes"];`, `node${area}["leisure"="picnic_table"]["wheelchair"!="no"];`);
+      if (COMFORT.on.shelter) w.push(`node${area}["amenity"="shelter"];`, `way${area}["amenity"="shelter"];`, `node${area}["highway"="bus_stop"]["shelter"="yes"];`);
+      return w.join("");
+    }
+    // Chargement de la vue (zoom ≥ 15) : cellules de 0,01° déjà chargées non redemandées
+    async function comfortLoadView() {
+      if (!(COMFORT.on.bench || COMFORT.on.shelter) || !navigator.onLine || typeof map === "undefined" || !map || map.getZoom() < 15 || document.hidden) return;
+      const b = map.getBounds(), la0 = Math.floor(b.getSouth() * 100), la1 = Math.floor(b.getNorth() * 100), lo0 = Math.floor(b.getWest() * 100), lo1 = Math.floor(b.getEast() * 100);
+      if ((la1 - la0 + 1) * (lo1 - lo0 + 1) > 12) return;                                    // vue trop large : on attend un zoom plus fort
+      const need = []; for (let a = la0; a <= la1; a++) for (let o = lo0; o <= lo1; o++) { const k = a + "," + o + ":" + (COMFORT.on.bench ? "b" : "") + (COMFORT.on.shelter ? "s" : ""); if (!COMFORT.cells.has(k)) need.push(k); }
+      if (!need.length) { comfortDraw(); return; }
+      const seq = ++COMFORT.seq; need.forEach(k => COMFORT.cells.add(k));
+      const bb = `(${(la0 / 100).toFixed(2)},${(lo0 / 100).toFixed(2)},${((la1 + 1) / 100).toFixed(2)},${((lo1 + 1) / 100).toFixed(2)})`;
+      try { const j = await queryOverpass(comfortQL(comfortFilters(bb)), null, 12000); if (j && Array.isArray(j.elements)) comfortAddElements(j.elements); else need.forEach(k => COMFORT.cells.delete(k)); }
+      catch { need.forEach(k => COMFORT.cells.delete(k)); }
+      if (seq === COMFORT.seq) comfortDraw();
+    }
+    function toggleComfortPoi(kind, btn) {
+      COMFORT.on[kind] = !COMFORT.on[kind]; try { localStorage.setItem(COMFORT_KEY, JSON.stringify(COMFORT.on)); } catch {}
+      if (btn) { btn.classList.toggle("active", COMFORT.on[kind]); btn.setAttribute("aria-pressed", String(COMFORT.on[kind])); }
+      comfortDraw(); comfortLoadView(); if (currentRoute) comfortAlongRoute(currentRoute.coords);
+      if (COMFORT.on[kind] && map.getZoom() < 15) setStatus("Zoomez (≥ 15) pour voir " + (kind === "bench" ? "les bancs" : "les abris") + " sur la carte.", "info");
+    }
+    function comfortInit() { ["bench", "shelter"].forEach(k => { const b = gid(k === "bench" ? "chipBench" : "chipShelter"); if (b) { b.classList.toggle("active", COMFORT.on[k]); b.setAttribute("aria-pressed", String(COMFORT.on[k])); } }); litSync(); }
+    // Le long du trajet (≤ 8 km) : bancs / abris à moins de 40 m du tracé, avec distance à vol d'oiseau jusqu'au plus proche
+    async function comfortAlongRoute(coords) {
+      const bar = gid("routeComfortBar"); if (!bar) return;
+      if (!coords || coords.length < 2 || !(COMFORT.on.bench || COMFORT.on.shelter)) { bar.innerHTML = ""; return; }
+      const geo = makeRouteGeo(coords); if (geo.total > 8000 || !navigator.onLine) { bar.innerHTML = ""; return; }
+      const key = coords.length + ":" + coords[0].join() + ":" + (COMFORT.on.bench ? "b" : "") + (COMFORT.on.shelter ? "s" : ""), step = Math.max(40, geo.total / 60), pts = [];
+      COMFORT.route = key;
+      for (let d = 0; d <= geo.total + 1; d += step) { const p = pointAtDistance(geo, Math.min(d, geo.total)); pts.push(p.lat.toFixed(5), p.lon.toFixed(5)); }
+      bar.innerHTML = `<span class="badge b-unk">⏳ Recherche de bancs et d'abris le long du trajet…</span>`;
+      let j = null; try { j = await queryOverpass(comfortQL(comfortFilters(`(around:40,${pts.join(",")})`)), null, 14000); } catch {}
+      if (COMFORT.route !== key) return;
+      if (!j || !Array.isArray(j.elements)) { bar.innerHTML = `<span class="badge b-unk">🪑 Bancs et abris : données indisponibles</span>`; return; }
+      comfortAddElements(j.elements); comfortDraw();
+      const cnt = { bench: 0, shelter: 0 }, seen = new Set();
+      j.elements.forEach(e => { const k = comfortKind(e.tags || {}), c = e.type === "node" ? e : e.center; if (!k || !c || seen.has(e.type + e.id) || !COMFORT.on[k]) return; if (projectOnRoute(geo, c.lat, c.lon, -1e9).off <= 40) { cnt[k]++; seen.add(e.type + e.id); } });
+      const parts = []; if (COMFORT.on.bench) parts.push(cnt.bench ? `🪑 ${cnt.bench} banc${cnt.bench > 1 ? "s" : ""}` : "🪑 aucun banc recensé"); if (COMFORT.on.shelter) parts.push(cnt.shelter ? `☂️ ${cnt.shelter} abri${cnt.shelter > 1 ? "s" : ""}` : "☂️ aucun abri recensé");
+      bar.innerHTML = `<span class="badge ${cnt.bench + cnt.shelter ? "b-yes" : "b-unk"}">${escapeHTML(parts.join(" · "))} à moins de 40 m du tracé</span>`;
+    }
+    { const _f = findToiletsAlongRoute; findToiletsAlongRoute = function (c) { try { _f(c); } finally { try { comfortAlongRoute(c); } catch {} } }; }
+    { let t = 0; map.on("moveend", () => { clearTimeout(t); t = setTimeout(() => { try { comfortLoadView(); } catch {} }, 900); }); }
+    try { comfortInit(); setTimeout(() => { comfortDraw(); comfortLoadView(); }, 1500); setInterval(litSync, 600000); } catch {}
     // ---- Export / effacement ----
     function npExport() {
       const np = NPX(); if (!np) return;
@@ -7646,6 +7745,7 @@
                 type: "wheelchair", step_penalty: stepPenalty, max_grade: companionOn() ? Math.min(maxGrade, COMPANION.maxGradeCap) : maxGrade,
                 use_hills: energyHills(maxGrade <= 5 ? 0.1 : (maxGrade <= 8 ? 0.3 : 0.5)),      // accompagnateur : pénalité maximale sur les longues pentes
                 avoid_bad_surfaces: (avoidCobbles || profile === "manual") ? 1.0 : 0.4,
+                ...(litActive() ? { use_lit: 1 } : {}),                    // rues éclairées privilégiées (la nuit ou à la demande) ; les variantes (tweak) peuvent surcharger
                 walking_speed: profile === "manual" ? 4.0 : 5.5,
                 ...(tweak || {})
               }

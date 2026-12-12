@@ -159,7 +159,7 @@ const recInit=()=>{
   const errs=[];
   async function open(vp,url,extra){
     const ctx=await browser.newContext(Object.assign({geolocation:{latitude:lat0,longitude:lon0},permissions:['geolocation'],viewport:vp,deviceScaleFactor:1,serviceWorkers:'block'},extra||{}));
-    await ctx.addInitScript(recInit);
+    await ctx.addInitScript(recInit); await ctx.addInitScript(()=>{ try{localStorage.setItem('gps_pmr_lit_mode','never');}catch{} });
     const p=await ctx.newPage(); p.on('pageerror',e=>errs.push('PAGEERROR '+e.message+' @ '+(e.stack||'').split('\n').slice(1,4).join(' | '))); p.on('console',m=>{ if(m.type()==='error'&&!/Failed to load resource|glyph|pbf|Unimplemented|^Error$/.test(m.text())) errs.push('CONSOLE '+m.text()); }); await mock(p,[]);
     await p.goto(url||('file://'+HTML)); await p.waitForFunction(()=>typeof allPlaces!=='undefined'&&allPlaces.length>0,null,{timeout:15000}).catch(()=>{}); await p.waitForTimeout(1800);
     await p.evaluate(([la,lo])=>{ allPlaces.push({id:'t_wc',cat:'toilet',name:'WC PMR Test',lat:la+0.0012,lon:lo+0.0009,access:'yes',accessLabel:'Accessible',address:'',details:'',features:[]},{id:'t_pk',cat:'parking',name:'Place PMR Test',lat:la+0.0006,lon:lo-0.0008,access:'yes',accessLabel:'Stationnement PMR',address:'',details:'',features:[]}); },[lat0,lon0]);
