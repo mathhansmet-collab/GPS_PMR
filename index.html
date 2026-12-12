@@ -12391,7 +12391,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     //     (ancien format ?dest_lat=…&dest_lon=…&dest_name=…&dest_addr=… toujours compris)
     function pmrHandleSharedLink() {
       let q; try { q = new URLSearchParams(location.search); } catch { return; }
-      let lat, lon, name = "", addr = "", fromRS = false, prof = null, parking = null;
+      let lat, lon, name = "", addr = "", fromRS = false, prof = null, parking = null, start = null;
       const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(q.get("i") || "");
       const NUM = /^-?\d{1,3}(?:\.\d+)?$/;
       const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -12404,6 +12404,9 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         name = clean(q.get("name") ?? q.get("dest_name"), 80) || addr || "Destination Roule & Sors";
         // Profil fauteuil choisi dans Roule & Sors (3e roue / assistance électrique → profil électrique de GPS PMR)
         prof = { manual: "manual", manuel: "manual", assist: "electric", electric: "electric", elec: "electric" }[q.get("profile")] || null;
+        // Point de départ : « gps » (position en direct, par défaut) ou « lat,lon|libellé » (adresse saisie dans Roule & Sors)
+        const fm = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)\|?(.*)$/.exec(clean(q.get("from"), 140));
+        if (fm && Math.abs(+fm[1]) <= 90 && Math.abs(+fm[2]) <= 180) start = { lat: +fm[1], lon: +fm[2], name: clean(fm[3], 80) || "Départ choisi" };
         // Parking PMR de la fiche : « lat,lon|libellé » ou simple libellé
         const pk = clean(q.get("parking"), 160);
         if (pk) {
@@ -12423,11 +12426,18 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         const dest = gid("destInput"); if (dest) dest.value = name;
         try { if (typeof a11y !== "undefined" && a11y.simple) { gid("simpleInput").value = name; gid("simpleSummary").textContent = "⏳ Calcul de l'itinéraire…"; } } catch {}
         if (prof && prof !== profile) { try { setProfile(prof); } catch {} }   // aucun trajet en cours : pas de recalcul
+        if (start) {   // départ depuis une adresse plutôt que la position GPS
+          try {
+            selectedOrigin = { name: start.name, lat: start.lat, lon: start.lon, isGPS: false };
+            const oi = gid("originInput"); if (oi) oi.value = start.name;
+            placePin("origin", start.lat, start.lon, start.name);
+          } catch {}
+        }
         if (parking && parking.lat != null) pmrShowLinkedParking(parking, { lat, lon, name });
         setStatus(fromRS
           ? "🎉 Depuis Roule & Sors : " + name + (addr && addr !== name ? " (" + addr + ")" : "")
             + (prof ? " · fauteuil " + (prof === "electric" ? "électrique / assisté" : "manuel") : "")
-            + (parking ? " · 🅿️ " + parking.label : "") + " — calcul depuis votre position…"
+            + (parking ? " · 🅿️ " + parking.label : "") + (start ? " — calcul depuis « " + start.name + " »…" : " — calcul depuis votre position…")
           : "🔗 Trajet partagé : calcul depuis votre position…", "info");
         routeTo(lat, lon, name).catch(() => {});
       };
