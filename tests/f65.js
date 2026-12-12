@@ -43,7 +43,7 @@ const H={'access-control-allow-origin':'*'};
   await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
   ok((await E(()=>typeof NavPlus))==='object','module nav-plus chargé'); ok(bad404.length===0,'aucun 404',bad404);
   const sw=await E(async()=>{ const ks=await caches.keys(); const k=ks.find(x=>/gps-pmr-app-v/.test(x)); const c=await caches.open(k); return {k,np:(await c.keys()).some(r=>/nav-plus\.js/.test(r.url))}; }).catch(()=>null);
-  ok(!sw||(sw.k==='gps-pmr-app-v32'&&sw.np),'cache SW v17 contient nav-plus.js',sw);
+  ok(!sw||(sw.k==='gps-pmr-app-v33'&&sw.np),'cache SW v17 contient nav-plus.js',sw);
 
   const setup=async(o={})=>{ await E(v=>{
       const lat0=47.47, lon0=-0.56, k=111320, cl=Math.cos(lat0*Math.PI/180), dLon=m=>m/(k*cl), idx=m=>m/10;

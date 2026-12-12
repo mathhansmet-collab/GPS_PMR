@@ -1587,6 +1587,10 @@
     <div class="row between"><h2 id="entTitle">📍 Vraie entrée PMR</h2><button onclick="entClose()" aria-label="Fermer">✕</button></div>
     <p id="entInfo" class="sub"></p>
     <textarea id="entNote" rows="3" maxlength="300" placeholder="Note (ex : passer par le portail bleu à droite, code 1234)" aria-label="Note d'accès"></textarea>
+    <label class="sub" for="entPhoto">📷 Photo de l'entrée (facultative, réduite et gardée sur cet appareil)</label>
+    <input id="entPhoto" type="file" accept="image/*" capture="environment" onchange="entPhotoPick(this)" />
+    <img id="entPhotoPrev" alt="Aperçu de la photo de l'entrée" hidden style="max-width:200px;max-height:200px;border-radius:8px;" />
+    <button id="entPhotoDel" type="button" hidden onclick="entPhotoClear()">🗑 Retirer la photo</button>
     <button type="button" class="primary" onclick="entSave('gps')">📍 Je suis à l'entrée : enregistrer ma position</button>
     <button type="button" onclick="entSave('map')">🎯 Utiliser le centre de la carte</button>
     <button id="entDelete" type="button" onclick="entDelete()" hidden>🗑 Supprimer cette entrée</button>
@@ -4934,11 +4938,14 @@
       return { width: 70, slope: null, curb: 2 };       // slope null = valeur par défaut du profil (5 % manuel / 10 % électrique)
     })();
 
+    // Profil « Accompagnateur » (personne qui pousse le fauteuil) : peut basculer le fauteuil sur une bordure (+3 cm) mais se fatigue sur les longues pentes (> 4 %)
+    const COMPANION = { curbBonusCm: 3, longSlopePct: 4, maxGradeCap: 8 };
+    function companionOn() { try { return localStorage.getItem("gps_pmr_role") === "companion"; } catch { return false; } }
     function getWc() {
       return {
         width: Number(wcSettings.width) > 0 ? Number(wcSettings.width) : 70,
         maxSlope: energyAdjust(wcSettings.slope != null ? Number(wcSettings.slope) : (profile === "manual" ? 5 : 10)),
-        maxCurb: wcSettings.curb != null ? Number(wcSettings.curb) : 2
+        maxCurb: Math.min(15, (wcSettings.curb != null ? Number(wcSettings.curb) : 2) + (companionOn() ? COMPANION.curbBonusCm : 0))
       };
     }
 
@@ -4952,7 +4959,7 @@
       document.getElementById("btnManual").classList.toggle("active", profile === "manual");
       document.getElementById("btnElectric").classList.toggle("active", profile === "electric");
       document.getElementById("profileHint").textContent =
-        `Largeur ${wc.width} cm • pente ≤ ${wc.maxSlope}% • bordure ≤ ${wc.maxCurb} cm. Évite escaliers et revêtements dégradés.`;
+        `Largeur ${wc.width} cm • pente ≤ ${wc.maxSlope}% • bordure ≤ ${wc.maxCurb} cm. Évite escaliers et revêtements dégradés.` + (companionOn() ? ` 🤝 Accompagnateur : bordure +${COMPANION.curbBonusCm} cm, longues pentes > ${COMPANION.longSlopePct} % fortement évitées.` : "");
       const w = document.getElementById("wcWidth"), s = document.getElementById("wcSlope"), c = document.getElementById("wcCurb");
       if (w && document.activeElement !== w) w.value = wcSettings.width ?? "";
       if (s && document.activeElement !== s) { s.value = wcSettings.slope ?? ""; s.placeholder = `auto (${profile === "manual" ? 5 : 10})`; }
@@ -4983,6 +4990,7 @@
 
     function setProfile(p) {
       profile = p; try { localStorage.setItem("gps_pmr_profile_v1", p); } catch {}
+      try { const r = localStorage.getItem("gps_pmr_role"); if (r === "companion" && p === "electric") localStorage.setItem("gps_pmr_role", "electric"); else if (r === "electric" && p === "manual") localStorage.setItem("gps_pmr_role", "manual"); spaceRoleRender(); } catch {}
       updateProfileUI();
       if (currentRoute && activeTransportTab !== "car") {
         routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName);
@@ -7576,8 +7584,8 @@
             costing: "pedestrian",
             costing_options: {
               pedestrian: {
-                type: "wheelchair", step_penalty: stepPenalty, max_grade: maxGrade,
-                use_hills: energyHills(maxGrade <= 5 ? 0.1 : (maxGrade <= 8 ? 0.3 : 0.5)),
+                type: "wheelchair", step_penalty: stepPenalty, max_grade: companionOn() ? Math.min(maxGrade, COMPANION.maxGradeCap) : maxGrade,
+                use_hills: companionOn() ? 0 : energyHills(maxGrade <= 5 ? 0.1 : (maxGrade <= 8 ? 0.3 : 0.5)),      // accompagnateur : pénalité maximale sur les longues pentes
                 avoid_bad_surfaces: (avoidCobbles || profile === "manual") ? 1.0 : 0.4,
                 walking_speed: profile === "manual" ? 4.0 : 5.5,
                 ...(tweak || {})
@@ -12161,6 +12169,13 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         if (currentRoute !== route) return;
         const wx = navigator.onLine ? await PmrRoute.weather(route.coords[0][1], route.coords[0][0]) : null;
         const live = PmrRoute.intersect(makeRouteGeo(route.coords), wx);
+        try {
+          const sr = wx && (wx.wet || wx.ice) ? evaluateSlipRisk(!!wx.wet, !!wx.ice, slipSurfaceHits(route)) : null;
+          if (sr) sr.hits.forEach(h => live.push({ id: "slip:" + Math.round(h.along / 10), kind: "pmr-live", along: h.along, lat: h.lat, lon: h.lon, severity: 3,
+            short: `Risque de glissade : ${h.label} ${wx.ice ? "verglacés" : "mouillés"}, pente ≈ ${Math.round(h.grade)} %`,
+            voice: `Attention, risque de glissade : ${h.label} ${wx.ice ? "verglacés" : "mouillés"} en pente.` }));
+          updateSlipBanner();
+        } catch {}
         if (!live.length || currentRoute !== route) return;
         const have = route.alerts || [];
         const fresh = live.filter(a => !have.some(h => h.id === a.id || distanceMeters(h.lat, h.lon, a.lat, a.lon) < 15));   // déjà signalé par l'analyse OSM de l'appli
@@ -13401,9 +13416,29 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     const ENT_KEY = "gps_pmr_entrances_v1";
     let entrances = LSjson(ENT_KEY, []); if (!Array.isArray(entrances)) entrances = [];
     function entFind(lat, lon) { return entrances.find(e => distanceMeters(e.olat, e.olon, lat, lon) < 40) || null; }
+    // Compression côté client : côté max 400 px, JPEG qualité 0,6 (≈ 15–40 Ko) avant tout stockage ou envoi
+    function compressThumb(file, maxPx, q) {
+      maxPx = maxPx || 400; q = q == null ? 0.6 : q;
+      return new Promise((res, rej) => {
+        const url = URL.createObjectURL(file), im = new Image();
+        im.onload = () => { try {
+          const k = Math.min(1, maxPx / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+          c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", q));
+        } catch (e) { URL.revokeObjectURL(url); rej(e); } };
+        im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("image illisible")); };
+        im.src = url;
+      });
+    }
+    function entPhotoShow(d) { const i = gid("entPhotoPrev"), b = gid("entPhotoDel"); if (i) { i.hidden = !d; if (d) i.src = d; else i.removeAttribute("src"); } if (b) b.hidden = !d; }
+    async function entPhotoPick(inp) {
+      const f = inp && inp.files && inp.files[0]; if (!f) return;
+      try { entOpen.photo = await compressThumb(f, 400, 0.6); entPhotoShow(entOpen.photo); } catch { navToast("Photo illisible.", 3000); }
+    }
+    function entPhotoClear() { entOpen.photo = null; const f = gid("entPhoto"); if (f) f.value = ""; entPhotoShow(null); }
     function entOpen() {
       const r = currentRoute, o = r && (r.options && r.options.origDest || { lat: r.destLat, lon: r.destLon, name: r.destName }); if (!o) { navToast("Calculez d'abord un itinéraire.", 3000); return; }
-      const ex = entFind(o.lat, o.lon); gid("entNote").value = ex ? ex.note || "" : ""; gid("entDelete").hidden = !ex;
+      const ex = entFind(o.lat, o.lon); gid("entNote").value = ex ? ex.note || "" : ""; entOpen.photo = ex && ex.photo || null; { const f = gid("entPhoto"); if (f) f.value = ""; } entPhotoShow(entOpen.photo); gid("entDelete").hidden = !ex;
       gid("entTitle").textContent = "📍 Vraie entrée PMR — " + (o.name || "destination");
       gid("entInfo").textContent = ex ? "Une entrée est déjà enregistrée : l'itinéraire s'y rend directement." : "Placez-vous devant l'entrée accessible, puis enregistrez. Le prochain trajet vers ce lieu y mènera directement.";
       entOpen.target = o; const dl = gid("entDlg"); if (dl.showModal) { if (!dl.open) dl.showModal(); } else dl.setAttribute("open", "");
@@ -13413,8 +13448,10 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       let p = src === "map" ? (() => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; })() : (currentPosition() || userPos);
       if (!p) { navToast("Position GPS indisponible : utilisez « centre de la carte ».", 4000); return; }
       entrances = entrances.filter(e => distanceMeters(e.olat, e.olon, o.lat, o.lon) >= 40);
-      entrances.push({ olat: o.lat, olon: o.lon, name: o.name || "", lat: p.lat, lon: p.lon, note: gid("entNote").value.trim().slice(0, 300), ts: Date.now() });
-      LSset(ENT_KEY, JSON.stringify(entrances.slice(-100))); entClose(); navToast("📍 Entrée PMR enregistrée. Relancez l'itinéraire pour l'utiliser.", 5000);
+      entrances.push({ olat: o.lat, olon: o.lon, name: o.name || "", lat: p.lat, lon: p.lon, note: gid("entNote").value.trim().slice(0, 300), ts: Date.now(), ...(entOpen.photo ? { photo: entOpen.photo } : {}) });
+      entrances = entrances.slice(-100); entrances.slice(0, -30).forEach(e => { delete e.photo; });       // photos : 30 entrées les plus récentes seulement (quota localStorage)
+      try { localStorage.setItem(ENT_KEY, JSON.stringify(entrances)); } catch { entrances.forEach(e => { delete e.photo; }); LSset(ENT_KEY, JSON.stringify(entrances)); navToast("Espace plein : entrée enregistrée sans photo.", 4000); }
+       entClose(); navToast("📍 Entrée PMR enregistrée. Relancez l'itinéraire pour l'utiliser.", 5000);
       if (selectedDest && !isNavigating) routeTo(o.lat, o.lon, o.name || selectedDest.name);
     }
     function entDelete() { const o = entOpen.target; if (!o) return; entrances = entrances.filter(e => distanceMeters(e.olat, e.olon, o.lat, o.lon) >= 40); LSset(ENT_KEY, JSON.stringify(entrances)); entClose(); navToast("Entrée PMR supprimée.", 3000); }
@@ -14134,10 +14171,39 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       if (steep) return { level: (cold || w.snow) ? "bad" : "warn", text: "Vigilance : chaussée glissante sur pente > 4 % (risque de patinage)", why };
       return { level: "warn", text: `Vigilance : risque de verglas (${Math.round(w.t)} °C)`, why: "aucune forte pente détectée sur ce trajet" };
     }
+    // Risque de glissade : sol mouillé/verglacé (météo) + revêtement OSM glissant (pavés, bois) + pente > 5 % sur le tracé
+    const SLIP_SURFACE = /^(cobblestone|sett|unhewn_cobblestone|wood)(:|$)/, SLIP_GRADE = 5;
+    function slipGradeAt(route, along) {
+      const S = lastSlope; if (!S || !route || S.coords !== route.coords || !S.ds || !S.zs || S.ds.length < 3) return null;
+      let m = 0; slopeSegments(S.ds, S.zs, 99).forEach(x => { if (x.d1 >= along - 15 && x.d0 <= along + 15) m = Math.max(m, Math.abs(x.g)); }); return m;
+    }
+    function evaluateSlipRisk(wet, ice, hits) {
+      if (!(wet || ice) || !hits || !hits.length) return null;
+      const worst = hits.reduce((a, b) => (b.grade > a.grade ? b : a));
+      return { level: ice ? "bad" : "warn", text: "Risque de glissade : " + (ice ? "verglas possible sur " : "sol mouillé sur ") + worst.label + ", pente ≈ " + Math.round(worst.grade) + " %",
+        why: hits.length > 1 ? hits.length + " passages concernés sur ce trajet" : "1 passage concerné sur ce trajet", hits };
+    }
+    function slipSurfaceHits(route) {
+      const out = []; try {
+        if (!route || !route.coords || route.coords.length < 2 || typeof PmrDataUpdater === "undefined") return out;
+        const geo = makeRouteGeo(route.coords);
+        PmrDataUpdater.store.forEach(f => {
+          const p = f.properties || {}, sf = String(p.surface || "").toLowerCase(); if (!SLIP_SURFACE.test(sf) || !f.geometry) return;
+          const pts = f.geometry.type === "Point" ? [f.geometry.coordinates] : f.geometry.coordinates, step = Math.max(1, Math.floor(pts.length / 10));
+          let best = null; for (let i = 0; i < pts.length; i += step) { const q = projectOnRoute(geo, pts[i][1], pts[i][0]); if (q.off <= 8 && (!best || q.off < best.off)) best = { ...q, c: pts[i] }; }
+          if (!best) return;
+          const g = Math.max(slipGradeAt(route, best.along) || 0, Math.abs(Number(p.inclinePct) || 0)); if (g <= SLIP_GRADE) return;
+          out.push({ along: best.along, lat: best.c[1], lon: best.c[0], grade: g, label: /wood/.test(sf) ? "du bois" : "des pavés" });
+        });
+      } catch {}
+      return out.sort((a, b) => a.along - b.along).slice(0, 6);
+    }
     function updateSlipBanner() {
       const el = gid("slipBar"); if (!el) return;
       const g = currentRoute ? routeMaxGrade(currentRoute) : null, ev = evaluateWeatherRisk(lastWeather, g);
-      el.innerHTML = ev ? `<div class="slip slip-${ev.level}" role="alert">⚠️ ${escapeHTML(ev.text)}<small>${escapeHTML(ev.why)}${g != null && g > 4 ? " • pente max ≈ " + fmt1(g) + " %" : ""}</small></div>` : "";
+      const w = lastWeather, sr = w && currentRoute ? evaluateSlipRisk(!!(w.rain || w.snow), w.t <= 2 || !!w.snow, slipSurfaceHits(currentRoute)) : null;
+      const one = (e, extra) => `<div class="slip slip-${e.level}" role="alert">⚠️ ${escapeHTML(e.text)}<small>${escapeHTML(e.why)}${extra || ""}</small></div>`;
+      el.innerHTML = (sr ? one(sr) : "") + (ev ? one(ev, g != null && g > 4 ? " • pente max ≈ " + fmt1(g) + " %" : "") : "");
     }
     // Coefficient de consommation : froid < 5 °C (autonomie −15 % à −25 %) et vent de face > 25 km/h
     function weatherConsumptionFactor() {
@@ -14266,7 +14332,8 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         wcSettings = { width: prof.width, slope: prof.slope, curb: wcSettings.curb != null ? wcSettings.curb : 2 };
         try { localStorage.setItem(WC_KEY, JSON.stringify(wcSettings)); } catch {}
         try { localStorage.setItem(ROLE_KEY, prof.type); } catch {}
-        setProfile(prof.type === "electric" ? "electric" : "manual");     // « Accompagnateur » part du profil manuel (son préréglage propre viendra ensuite)
+        setProfile(prof.type === "electric" ? "electric" : "manual");     // « Accompagnateur » : base manuelle + préréglage COMPANION (getWc / callValhallaCore)
+        try { localStorage.setItem(ROLE_KEY, prof.type); } catch {}
         ["wcWidth", "wcSlope", "wcCurb"].forEach((id, k) => { const el = gid(id); if (el) el.value = [wcSettings.width, wcSettings.slope == null ? "" : wcSettings.slope, wcSettings.curb][k]; });
         setStatus("✅ Profil enregistré. Modifiable dans 👤 Mon Espace.", "ok");
       }
