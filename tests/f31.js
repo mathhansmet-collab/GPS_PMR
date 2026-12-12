@@ -160,8 +160,8 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   ok(eco.bf==='none'&&eco.bfMode==='none'&&eco.sidebarBF==='none','éco : AUCUN backdrop-filter',[eco.bf,eco.bfMode,eco.sidebarBF]);
   ok(eco.bg.includes('linear-gradient')&&/rgba?\(20, 29, 48/.test(eco.bg),'éco : dégradé 145° sombre',eco.bg);
   ok(eco.bt==='rgba(255, 255, 255, 0.22)'&&eco.bl==='rgba(255, 255, 255, 0.14)'&&eco.bb==='rgba(0, 0, 0, 0.6)','éco : bordures directionnelles',[eco.bt,eco.bl,eco.bb]);
-  ok(eco.warn.c==='rgb(255, 214, 10)'&&/rgba\(255, 214, 10/.test(eco.warn.bg),'éco : « Signaler un obstacle » sombre + texte jaune or',eco.warn);
-  ok(/255, 138, 128/.test(eco.sos.c)&&/rgba\(255, 107, 107/.test(eco.sos.bg),'éco : « Besoin d\'aide » sombre + texte corail',eco.sos);
+  ok(eco.warn.c==='rgb(255, 241, 118)'&&/rgba\(255, 214, 10/.test(eco.warn.bg),'éco : « Signaler un obstacle » sombre + texte jaune or',eco.warn);
+  ok(/255, 225, 222/.test(eco.sos.c)&&/rgba\(255, 107, 107/.test(eco.sos.bg),'éco : « Besoin d\'aide » sombre + texte corail',eco.sos);
   await p.screenshot({path:'shot_lg_eco_iphone.png'});
   // en charge → retour au jour
   await p.evaluate(()=>{ __bat.charging=true; __fire('chargingchange'); }); await p.waitForTimeout(500);
