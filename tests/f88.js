@@ -27,7 +27,7 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
   ok(await p.evaluate(()=>profNeeded()),'1re visite : accueil nécessaire');
   await p.evaluate(()=>openProfWizard()); await p.waitForFunction(()=>document.getElementById('profDlg').open);
   const opts=await p.evaluate(()=>[...document.querySelectorAll('#profBody .prof-opt')].map(b=>b.dataset.t));
-  ok(opts.join()==='manual,electric,companion','3 profils : manuel, électrique, accompagnateur',opts);
+  ok(opts.join()==='manual,companion,electric','3 profils : manuel, électrique, accompagnateur',opts);
   ok(await p.evaluate(()=>!document.getElementById('profDone').hidden&&/détail/.test(document.getElementById('profNext').textContent)),'« Commencer » en un geste + « Régler en détail »');
   await p.click('.prof-opt[data-t="companion"]'); await p.click('#profDone'); await p.waitForTimeout(500);
   const st=await p.evaluate(()=>({onb:localStorage.getItem('gps_pmr_onb_v1'),role:localStorage.getItem('gps_pmr_role'),prof:localStorage.getItem('gps_pmr_profile_v1'),open:document.getElementById('profDlg').open,exp:document.getElementById('expertAcc').open}));

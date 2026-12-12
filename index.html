@@ -478,6 +478,7 @@
     /* Vigilance glissance, carnet d'entretien, ascenseurs en panne */
     #slipBar .slip { border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-weight: 700; font-size: 13px; line-height: 1.35; color: #fff; }
     #slipBar .slip small { display: block; font-weight: 400; opacity: .95; margin-top: 2px; }
+    .wc-range { width: 100%; min-height: 48px; accent-color: #0b3d91; }
     #slipBar .slip-warn { background: #d97706; } #slipBar .slip-bad { background: #dc2626; }
     #settingsBtn { position: relative; }
     .maint-dot { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: #ef4444; border: 2px solid var(--bg, #fff); }
@@ -2255,8 +2256,9 @@
             <summary id="pmrAccSummary"><span class="acc-ico" aria-hidden="true">♿</span><span class="acc-txt"><b>Mon profil PMR &amp; Réglages</b><small id="pmrAccSum">Type de fauteuil, largeur, fatigue, alertes montre</small></span><span class="acc-chev" aria-hidden="true">▾</span></summary>
             <div class="acc-body">
           <div class="segmented">
-            <button id="btnManual" class="active" onclick="setProfile('manual')">♿ Manuel (≤ 5%)</button>
-            <button id="btnElectric" onclick="setProfile('electric')">⚡ Électrique (Abaissés)</button>
+            <button id="btnManual" class="active" aria-pressed="true" onclick="setRole('manual')">♿ Manuel seul (≤ 4 %)</button>
+            <button id="btnCompanion" aria-pressed="false" onclick="setRole('companion')">🤝 Manuel + aide (≤ 7 %)</button>
+            <button id="btnElectric" aria-pressed="false" onclick="setRole('electric')">⚡ Électrique (≤ 9 %)</button>
           </div>
           <div id="energyRow" class="energy-row" role="radiogroup" aria-label="Énergie du moment">
             <button type="button" role="radio" data-e="fit" aria-checked="true" class="active" onclick="energySet('fit')">🟢 En forme</button>
@@ -2277,11 +2279,15 @@
           <div class="acc-fields" style="display:flex; flex-direction:column; gap:8px;">
             <div style="display:flex; flex-direction:column; gap:8px;">
               <label class="pmr-check"><input id="wcAvoidCobbles" type="checkbox" onchange="setAvoidCobbles(this.checked)" /><span><b>Éviter pavés et revêtements irréguliers</b><small id="cobbleHint">Le calcul d'itinéraire pénalise au maximum les sols dégradés.</small></span></label>
-              <label class="wc-field sub">Largeur du fauteuil (cm)
+              <label class="pmr-check"><input id="wcStrict" type="checkbox" onchange="setStrict(this.checked)" /><span><b>Exclusion stricte des escaliers et ressauts infranchissables</b><small>Les escaliers et bordures au-dessus de votre limite sont contournés au recalcul ; sinon l'itinéraire est signalé comme non praticable.</small></span></label>
+              <label class="wc-field sub">Largeur minimale de passage / fauteuil : <b id="wcWidthOut">70</b> cm
+                <input id="wcWidthR" class="wc-range" type="range" min="40" max="120" step="1" value="70" oninput="wcSlide('wcWidth', this.value)" onchange="wcSlideCommit()" aria-label="Largeur du fauteuil en centimètres" />
                 <input id="wcWidth" type="number" min="40" max="120" inputmode="numeric" placeholder="70" /></label>
-              <label class="wc-field sub">Pente maximale tolérée (%)
+              <label class="wc-field sub">Pente maximale tolérée : <b id="wcSlopeOut">5</b> %
+                <input id="wcSlopeR" class="wc-range" type="range" min="2" max="15" step="0.5" value="5" oninput="wcSlide('wcSlope', this.value)" onchange="wcSlideCommit()" aria-label="Pente maximale tolérée en pourcents" />
                 <input id="wcSlope" type="number" min="2" max="15" step="0.5" inputmode="decimal" placeholder="auto" /></label>
-              <label class="wc-field sub">Hauteur de bordure maximale (cm)
+              <label class="wc-field sub">Hauteur de bordure / ressaut maximale : <b id="wcCurbOut">2</b> cm
+                <input id="wcCurbR" class="wc-range" type="range" min="0" max="15" step="0.5" value="2" oninput="wcSlide('wcCurb', this.value)" onchange="wcSlideCommit()" aria-label="Hauteur de bordure maximale en centimètres" />
                 <input id="wcCurb" type="number" min="0" max="15" step="0.5" inputmode="decimal" placeholder="2" /></label>
               <div class="row">
                 <button class="primary" style="flex:1;" onclick="saveWheelchairSettings()">Enregistrer &amp; recalculer</button>
@@ -4941,34 +4947,70 @@
     const WC_KEY = "gps_pmr_wc_settings_v1";
     let wcSettings = (() => {
       try { const r = JSON.parse(localStorage.getItem(WC_KEY)); if (r && typeof r === "object") return r; } catch {}
-      return { width: 70, slope: null, curb: 2 };       // slope null = valeur par défaut du profil (5 % manuel / 10 % électrique)
+      return { width: 70, slope: null, curb: null };       // slope / curb null = valeur du préréglage du profil
     })();
 
-    // Profil « Accompagnateur » (personne qui pousse le fauteuil) : peut basculer le fauteuil sur une bordure (+3 cm) mais se fatigue sur les longues pentes (> 4 %)
-    const COMPANION = { curbBonusCm: 3, longSlopePct: 4, maxGradeCap: 8 };
-    function companionOn() { try { return localStorage.getItem("gps_pmr_role") === "companion"; } catch { return false; } }
+    // Préréglages par profil (modifiables ensuite avec les curseurs) : pente max (%), ressaut/bordure max (cm), marge de largeur de passage (cm)
+    const ROLE_PRESETS = {
+      manual:    { slope: 4, curb: 2, margin: 0,  label: "♿ Manuel seul" },
+      companion: { slope: 7, curb: 4, margin: 0,  label: "🤝 Manuel + tierce personne / assistance" },
+      electric:  { slope: 9, curb: 5, margin: 10, label: "⚡ Électrique" }
+    };
+    const COMPANION = { maxGradeCap: 8 };
+    function roleKey() { let r = ""; try { r = localStorage.getItem("gps_pmr_role") || ""; } catch {} return ROLE_PRESETS[r] ? r : (profile === "electric" ? "electric" : "manual"); }
+    function companionOn() { return roleKey() === "companion"; }
+    function strictOn() { try { return localStorage.getItem("gps_pmr_strict") === "1"; } catch { return false; } }
     function getWc() {
+      const rp = ROLE_PRESETS[roleKey()];
       return {
         width: Number(wcSettings.width) > 0 ? Number(wcSettings.width) : 70,
-        maxSlope: energyAdjust(wcSettings.slope != null ? Number(wcSettings.slope) : (profile === "manual" ? 5 : 10)),
-        maxCurb: Math.min(15, (wcSettings.curb != null ? Number(wcSettings.curb) : 2) + (companionOn() ? COMPANION.curbBonusCm : 0))
+        maxSlope: energyAdjust(wcSettings.slope != null ? Number(wcSettings.slope) : rp.slope),
+        maxCurb: Math.min(15, wcSettings.curb != null ? Number(wcSettings.curb) : rp.curb),
+        widthMargin: rp.margin, acrossMax: roleKey() === "electric" ? 2 : 3, strict: strictOn()      // électrique : plus de marge de passage, dévers toléré plus faible
       };
+    }
+    // Applique un profil : pente / ressaut du préréglage (la largeur de fauteuil reste celle de l'utilisateur)
+    function applyRolePreset(role, noRoute) {
+      const rp = ROLE_PRESETS[role]; if (!rp) return;
+      wcSettings = { width: wcSettings.width != null ? wcSettings.width : 70, slope: rp.slope, curb: rp.curb };
+      try { localStorage.setItem(WC_KEY, JSON.stringify(wcSettings)); localStorage.setItem("gps_pmr_role", role); } catch {}
+      profile = role === "electric" ? "electric" : "manual"; try { localStorage.setItem("gps_pmr_profile_v1", profile); } catch {}
+      updateProfileUI(); try { spaceRoleRender(); } catch {}
+      if (!noRoute && currentRoute && activeTransportTab !== "car") routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName);
+    }
+    function setRole(role) { applyRolePreset(role); setStatus("✅ Profil : " + ROLE_PRESETS[role].label + " (pente ≤ " + ROLE_PRESETS[role].slope + " %, ressaut ≤ " + ROLE_PRESETS[role].curb + " cm).", "ok"); }
+    function setStrict(on) { try { localStorage.setItem("gps_pmr_strict", on ? "1" : "0"); } catch {} strictAvoid = []; strictRetry = { key: "", n: 0 }; updateProfileUI(); if (currentRoute && activeTransportTab !== "car") routeTo(currentRoute.destLat, currentRoute.destLon, currentRoute.destName); }
+    // Curseurs ↔ champs numériques
+    function wcSlide(id, v) { const el = document.getElementById(id); if (el) el.value = v; const o = document.getElementById(id + "Out"); if (o) o.textContent = v; }
+    function wcSlideCommit() { saveWheelchairSettings(); }
+    // Exclusion stricte : les passages détectés (escalier, bordure > limite) sont évités au recalcul (2 tentatives max par destination)
+    let strictAvoid = [], strictRetry = { key: "", n: 0 };
+    function strictAutoAvoid(route) {
+      if (!strictOn() || !route || activeTransportTab === "car") return;
+      const bad = (route.alerts || []).filter(a => (a.kind === "steps" || a.kind === "curb") && (a.severity || 1) >= 2 && a.lat != null);
+      const key = route.destLat + "," + route.destLon; if (strictRetry.key !== key) { strictRetry = { key, n: 0 }; strictAvoid = []; }
+      route.strictLeft = bad.length;
+      if (!bad.length || strictRetry.n >= 2) return;
+      strictRetry.n++;
+      bad.slice(0, 4).forEach(a => { if (!strictAvoid.some(p => Math.abs(p.lat - a.lat) < 2e-5 && Math.abs(p.lon - a.lon) < 2e-5)) strictAvoid.push({ lat: a.lat, lon: a.lon }); });
+      setStatus("♿ Exclusion stricte : recalcul pour éviter " + bad.length + " passage" + (bad.length > 1 ? "s" : "") + "…", "info");
+      routeTo(route.destLat, route.destLon, route.destName);
     }
 
     function updateProfileUI() {
       const wc = getWc();
       if (typeof pmrReclassifyDebounced === "function") pmrReclassifyDebounced();
-      const manualSlope = wcSettings.slope != null ? wcSettings.slope : 5;
-      const electricSlope = wcSettings.slope != null ? wcSettings.slope : 10;
-      document.getElementById("btnManual").textContent = `♿ Manuel (≤ ${manualSlope}%)`;
-      document.getElementById("btnElectric").textContent = `⚡ Électrique (≤ ${electricSlope}%)`;
-      document.getElementById("btnManual").classList.toggle("active", profile === "manual");
-      document.getElementById("btnElectric").classList.toggle("active", profile === "electric");
+      const rk = roleKey();
+      [["btnManual", "manual", "♿ Manuel seul"], ["btnCompanion", "companion", "🤝 Manuel + aide"], ["btnElectric", "electric", "⚡ Électrique"]].forEach(([id, k, t]) => {
+        const b = document.getElementById(id); if (!b) return; b.textContent = `${t} (≤ ${ROLE_PRESETS[k].slope} %)`; b.classList.toggle("active", rk === k); b.setAttribute("aria-pressed", String(rk === k));
+      });
+      const stc = document.getElementById("wcStrict"); if (stc) stc.checked = strictOn();
+      ["wcSlope", "wcWidth", "wcCurb"].forEach(id => { const r = document.getElementById(id + "R"); if (!r) return; const src = id === "wcSlope" ? wc.maxSlope : id === "wcWidth" ? wc.width : wc.maxCurb; r.value = src; const o = document.getElementById(id + "Out"); if (o) o.textContent = src; });
       document.getElementById("profileHint").textContent =
-        `Largeur ${wc.width} cm • pente ≤ ${wc.maxSlope}% • bordure ≤ ${wc.maxCurb} cm. Évite escaliers et revêtements dégradés.` + (companionOn() ? ` 🤝 Accompagnateur : bordure +${COMPANION.curbBonusCm} cm, longues pentes > ${COMPANION.longSlopePct} % fortement évitées.` : "");
+        `Largeur ${wc.width} cm • pente ≤ ${wc.maxSlope}% • bordure ≤ ${wc.maxCurb} cm. Évite escaliers et revêtements dégradés.` + (strictOn() ? " 🚫 Exclusion stricte des escaliers et ressauts." : "") + (roleKey() === "electric" ? " ⚡ Vigilance accrue : largeur de passage (+10 cm) et dévers > 2 %." : "");
       const w = document.getElementById("wcWidth"), s = document.getElementById("wcSlope"), c = document.getElementById("wcCurb");
       if (w && document.activeElement !== w) w.value = wcSettings.width ?? "";
-      if (s && document.activeElement !== s) { s.value = wcSettings.slope ?? ""; s.placeholder = `auto (${profile === "manual" ? 5 : 10})`; }
+      if (s && document.activeElement !== s) { s.value = wcSettings.slope ?? ""; s.placeholder = `auto (${ROLE_PRESETS[roleKey()].slope})`; }
       if (c && document.activeElement !== c) c.value = wcSettings.curb ?? "";
     }
 
@@ -4978,7 +5020,7 @@
       wcSettings = {
         width: width != null ? Math.min(120, Math.max(40, width)) : 70,
         slope: slope != null ? Math.min(15, Math.max(2, slope)) : null,
-        curb: curb != null ? Math.min(15, Math.max(0, curb)) : 2
+        curb: curb != null ? Math.min(15, Math.max(0, curb)) : ROLE_PRESETS[roleKey()].curb
       };
       try { localStorage.setItem(WC_KEY, JSON.stringify(wcSettings)); } catch {}
       updateProfileUI();
@@ -4987,7 +5029,7 @@
     }
 
     function resetWheelchairSettings() {
-      wcSettings = { width: 70, slope: null, curb: 2 };
+      wcSettings = { width: 70, slope: null, curb: null };       // pente et ressaut : retour au préréglage du profil
       try { localStorage.removeItem(WC_KEY); } catch {}
       updateProfileUI();
       setStatus("Réglages par défaut rétablis.", "info");
@@ -5124,7 +5166,7 @@
     function classifyOsm(elements, geo, wc) {
       const alerts = [];
       let unknownKerbs = 0;
-      const need = wc.width / 100 + 0.10;                      // largeur du fauteuil + 10 cm de marge
+      const need = wc.width / 100 + 0.10 + (wc.widthMargin || 0) / 100;      // largeur du fauteuil + 10 cm de marge (+10 cm en électrique)
       for (const el of elements) {
         const tags = el.tags || {};
         const pos = el.type === "node" ? { lat: el.lat, lon: el.lon } : el.center;
@@ -5133,6 +5175,10 @@
         if (pr.off > 14) continue;
         const base = { along: pr.along, lat: pos.lat, lon: pos.lon };
 
+        if (tags["incline:across"] != null) {                  // dévers (pente transversale) : gênant surtout en fauteuil électrique (dérive latérale)
+          const m = String(tags["incline:across"]).match(/-?\d+(?:[.,]\d+)?/), dv = m ? Math.abs(parseFloat(m[0].replace(",", "."))) : NaN;
+          if (isFinite(dv) && dv > (wc.acrossMax != null ? wc.acrossMax : 3)) alerts.push({ ...base, kind: "cross", severity: dv > 5 ? 3 : 2, short: `↗️ Dévers ≈ ${Math.round(dv)} %`, voice: "Attention, le sol penche sur le côté." });
+        }
         if (tags.highway === "steps") {
           if (tags.ramp === "yes" || tags["ramp:wheelchair"] === "yes") continue;
           alerts.push({ ...base, kind: "steps", severity: 3, short: "🪜 Escalier sur le tracé", voice: "Attention, escalier devant vous." });
@@ -5185,6 +5231,7 @@
         node(around:10,${a})["kerb"="raised"];
         node(around:10,${a})["barrier"="kerb"]["height"];
         node(around:10,${a})["barrier"~"^(cycle_barrier|turnstile|chain)$"];
+        way(around:10,${a})["incline:across"];
       );out tags center;`;
       const json = await queryOverpass(ql, null, 14000);
       if (!json || !Array.isArray(json.elements)) return null;
@@ -5219,6 +5266,7 @@
       variantAnalysisDone(route);
       persistLastRoute();
       try { routeConfidence(route); preDepartureCheck(route); } catch {}
+      try { strictAutoAvoid(route); } catch {}
       if (typeof pmrAugmentRoute === "function") pmrAugmentRoute(route);      // + obstacles des données nationales (pmr-live-data) et météo
     }
 
@@ -5233,7 +5281,8 @@
       if (an.hazards === "unavailable") unk.push("passages difficiles non vérifiés");
       if (an.unknownKerbs > 0) unk.push(an.unknownKerbs + " bordure" + (an.unknownKerbs > 1 ? "s" : "") + " de hauteur inconnue");
       let cls, txt;
-      if (hard) { cls = "b-no"; txt = `⛔ Pas « zéro obstacle » : ${hard} point${hard > 1 ? "s" : ""} dépassant vos limites`; }
+      if (strictOn() && route.strictLeft) { cls = "b-no"; txt = `⛔ Exclusion stricte : ${route.strictLeft} escalier${route.strictLeft > 1 ? "s" : ""}/ressaut${route.strictLeft > 1 ? "s" : ""} non contournable${route.strictLeft > 1 ? "s" : ""} sur ce trajet`; }
+      else if (hard) { cls = "b-no"; txt = `⛔ Pas « zéro obstacle » : ${hard} point${hard > 1 ? "s" : ""} dépassant vos limites`; }
       else if (unk.length) { cls = "b-unk"; txt = "❔ Zéro obstacle non garanti : " + unk.join(", "); }
       else { cls = "b-yes"; txt = "✅ Zéro obstacle vérifié (selon vos limites et les données disponibles)"; }
       return `<div id="zeroVerdict" role="status" style="margin-bottom:6px;"><span class="badge ${cls}">${escapeHTML(txt)}</span></div>`;
@@ -7577,12 +7626,12 @@
       const isCar = forceMode ? forceMode === "car" : activeTransportTab === "car";
       const curb = getWc().maxCurb;
       // Valhalla n'a pas de réglage de hauteur de bordure : on la traduit en pénalité de marche/bordure
-      const stepPenalty = curb <= 2 ? 10000 : (curb <= 5 ? 3000 : 400);
+      const stepPenalty = strictOn() ? 100000 : (curb <= 2 ? 10000 : (curb <= 5 ? 3000 : 400));
       const payload = isCar
         ? {
             locations: [{ lat: origin[1], lon: origin[0], type: "break" }, { lat, lon, type: "break" }],
             costing: "auto",
-            exclude_locations: [...avoidSession, ...blockedPoints].slice(0, 8),
+            exclude_locations: [...avoidSession, ...blockedPoints, ...strictAvoid].slice(0, 8),
             directions_options: { units: "kilometers", language: "fr-FR" }
           }
         : {
@@ -7591,13 +7640,13 @@
             costing_options: {
               pedestrian: {
                 type: "wheelchair", step_penalty: stepPenalty, max_grade: companionOn() ? Math.min(maxGrade, COMPANION.maxGradeCap) : maxGrade,
-                use_hills: companionOn() ? 0 : energyHills(maxGrade <= 5 ? 0.1 : (maxGrade <= 8 ? 0.3 : 0.5)),      // accompagnateur : pénalité maximale sur les longues pentes
+                use_hills: energyHills(maxGrade <= 5 ? 0.1 : (maxGrade <= 8 ? 0.3 : 0.5)),      // accompagnateur : pénalité maximale sur les longues pentes
                 avoid_bad_surfaces: (avoidCobbles || profile === "manual") ? 1.0 : 0.4,
                 walking_speed: profile === "manual" ? 4.0 : 5.5,
                 ...(tweak || {})
               }
             },
-            exclude_locations: [...avoidSession, ...blockedPoints, ...(noBump ? [] : bumpNear(origin[0], origin[1], lat, lon))].slice(0, 8),
+            exclude_locations: [...avoidSession, ...blockedPoints, ...strictAvoid, ...(noBump ? [] : bumpNear(origin[0], origin[1], lat, lon))].slice(0, 8),
             directions_options: { units: "kilometers", language: "fr-FR" }
           };
 
@@ -8616,6 +8665,7 @@
       (alerts || []).forEach(a => { s -= (a.severity >= 3 ? 18 : a.severity === 2 ? 7 : 3); });
       s -= Math.min(12, (an.unknownKerbs || 0) * 2);
       s -= Math.min(10, Math.max(0, (steps ? steps.length : 0) - 3) * 0.7);
+      try { const r = currentRoute; if (r && r.coords && roleKey() === "manual") { r._len = r._len || makeRouteGeo(r.coords).total; if (r._len > 1500) s -= Math.min(15, (r._len - 1500) / 200); } } catch {}      // fauteuil manuel seul : l'effort pèse sur les longs trajets
       return Math.max(5, Math.round(s));
     }
     function parseTrip(data) {
@@ -14319,14 +14369,14 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       if (prof.i === 0) {
         gid("profTitle").textContent = "👋 Qui utilise l'application ?";
         b.innerHTML = `<p class="sub">Choisissez votre profil, c'est tout. Les réglages experts (largeur, pente, bordure) restent cachés dans « Mon Espace ».</p>` +
-          [["manual", "♿ Fauteuil manuel", "pente max conseillée 5 %"], ["electric", "⚡ Fauteuil électrique", "pente max conseillée 10 %"], ["companion", "🤝 Accompagnateur", "j'accompagne une personne en fauteuil"]].map(([k, t, h]) => `<button type="button" class="prof-opt" data-t="${k}" aria-pressed="${prof.type === k}">${t}<br><small>${h}</small></button>`).join("");
+          [["manual", "♿ Fauteuil manuel seul", "pente max 4 %, ressaut max 2 cm"], ["companion", "🤝 Manuel + tierce personne / assistance électrique", "pente max 7 %, ressaut max 4 cm"], ["electric", "⚡ Fauteuil électrique", "pente max 9 %, ressaut max 5 cm, vigilance largeur et dévers"]].map(([k, t, h]) => `<button type="button" class="prof-opt" data-t="${k}" aria-pressed="${prof.type === k}">${t}<br><small>${h}</small></button>`).join("");
         b.querySelectorAll(".prof-opt").forEach(x => x.onclick = () => { prof.type = x.dataset.t; b.querySelectorAll(".prof-opt").forEach(y => y.setAttribute("aria-pressed", String(y === x))); });
       } else if (prof.i === 1) {
         gid("profTitle").textContent = "↔️ Largeur de votre fauteuil";
         b.innerHTML = `<label class="sub" for="profWidth">En centimètres (40 à 120)</label><input id="profWidth" type="number" min="40" max="120" inputmode="numeric" value="${prof.width}" />`;
       } else {
         gid("profTitle").textContent = "⛰️ Pente maximale tolérée";
-        const def = prof.type === "electric" ? 10 : 5;
+        const def = (ROLE_PRESETS[prof.type] || ROLE_PRESETS.manual).slope;
         b.innerHTML = `<label class="sub" for="profSlope">En pourcents (2 à 15). Laissez vide pour ${def} %.</label><input id="profSlope" type="number" min="2" max="15" step="0.5" inputmode="decimal" placeholder="${def}" value="${prof.slope == null ? "" : prof.slope}" />`;
       }
     }
@@ -14339,7 +14389,8 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     function profClose(skipped) {
       try { localStorage.setItem(PROF_KEY, skipped ? "skip" : "1"); } catch {}
       if (!skipped) {
-        wcSettings = { width: prof.width, slope: prof.slope, curb: wcSettings.curb != null ? wcSettings.curb : 2 };
+        const rp0 = ROLE_PRESETS[prof.type] || ROLE_PRESETS.manual;
+        wcSettings = { width: prof.width, slope: prof.slope != null ? prof.slope : rp0.slope, curb: rp0.curb };
         try { localStorage.setItem(WC_KEY, JSON.stringify(wcSettings)); } catch {}
         try { localStorage.setItem(ROLE_KEY, prof.type); } catch {}
         setProfile(prof.type === "electric" ? "electric" : "manual");     // « Accompagnateur » : base manuelle + préréglage COMPANION (getWc / callValhallaCore)

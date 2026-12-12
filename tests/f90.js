@@ -21,16 +21,13 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(()=>{ try{localStorage.setItem('sb_off','1'); localStorage.setItem('gps_pmr_consent_v1','1'); localStorage.setItem('gps_pmr_onb_v1','1'); }catch{} });
   await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000}); await p.waitForTimeout(2500);
-  // --- Accompagnateur
-  const base=await p.evaluate(()=>{ localStorage.setItem('gps_pmr_role','manual'); return getWc().maxCurb; });
-  const comp=await p.evaluate(()=>{ localStorage.setItem('gps_pmr_role','companion'); return { c:getWc().maxCurb, on:companionOn() }; });
-  ok(comp.on&&comp.c===base+3,'Accompagnateur : tolérance de bordure +3 cm',{base,comp});
-  const payload=async role=>{ await p.evaluate(r=>localStorage.setItem('gps_pmr_role',r),role); const n=seen.length;
+  // --- Accompagnateur (préréglage : voir f92)
+  const pay=async role=>{ await p.evaluate(r=>localStorage.setItem('gps_pmr_role',r),role); const n=seen.length;
     await p.evaluate(()=>callValhalla([-0.55,47.47],47.48,-0.56,10,null,'wheelchair').catch(()=>null)); await p.waitForTimeout(300);
     const u=seen.slice(n).map(x=>x.u).find(x=>/valhalla/.test(x)); return u?JSON.parse(decodeURIComponent(u.split('json=')[1])).costing_options.pedestrian:null; };
-  const pc=await payload('companion'), pm=await payload('manual');
-  ok(pc&&pc.use_hills===0&&pc.max_grade===8,'Accompagnateur : longues pentes pénalisées (use_hills 0, pente max plafonnée)',pc);
-  ok(pm&&pm.use_hills>0&&pm.max_grade===10,'hors Accompagnateur : réglage inchangé',pm);
+  const pc=await pay('companion'), pm=await pay('manual');
+  ok(pc&&pc.max_grade===8,'manuel + aide : pente max plafonnée à 8 %',pc);
+  ok(pm&&pm.max_grade===10,'manuel seul : réglage transmis tel quel',pm);
   await p.evaluate(()=>localStorage.setItem('gps_pmr_role','manual'));
   // --- Risque de glissade
   const R=await p.evaluate(()=>{

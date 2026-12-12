@@ -54,7 +54,7 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   ok(pain&&pain.mg===2&&pain.hills===0,'épaules : pente max 2 % et aucune côte',pain);
   ok(await E(()=>getWc().maxSlope===2&&localStorage.getItem('gps_pmr_energy_v1')==='pain'),'énergie mémorisée');
   await E(()=>energySet('fit')); await W(1200);
-  ok(await E(()=>getWc().maxSlope===5&&document.getElementById('energyBadge').hidden),'en forme : seuils d\'origine, badge masqué');
+  ok(await E(()=>getWc().maxSlope===4&&document.getElementById('energyBadge').hidden),'en forme : seuils d\'origine, badge masqué');
   // ===== 9. ETA =====
   windMock={kmh:35,dir:60}; await E(()=>{ windMem=null; routeTo(47.4706,-0.559,'Mairie'); }); await p.waitForFunction(()=>currentRoute&&/Arrivée/.test((document.getElementById('etaBar')||{}).textContent||''),null,{timeout:10000}); await W(1200);
   ok(await E(()=>currentRoute.etaSec>0&&/Arrivée : \d\dh\d\d/.test(document.getElementById('etaBar').textContent)),'ETA ajustée affichée (Arrivée : HHhMM)',await E(()=>document.getElementById('etaBar').textContent));
