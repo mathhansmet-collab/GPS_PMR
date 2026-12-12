@@ -1925,7 +1925,7 @@
     <p class="sub"><a href="accueil.html" target="_blank" rel="noopener">📄 Page de présentation et guide d'installation</a></p>
     <div class="sub" style="line-height:1.5;margin-top:8px;">
       <p><b>GPS PMR — France</b> est un outil d'aide à l'orientation. Il peut comporter des erreurs : les données d'accessibilité sont incomplètes et la prudence de l'utilisateur reste prioritaire. Ce n'est pas un dispositif de sécurité ou d'urgence.</p>
-      <p><b>Éditeur</b> : [À compléter : nom / pseudo]. <b>Contact</b> : [À compléter : e-mail]. <b>Hébergement</b> : GitHub Pages (GitHub Inc.).</p>
+      <p id="aboutLegal"><b>Éditeur</b> : <span data-cfg="publisher">non renseigné</span>. <b>Contact</b> : <span data-cfg="contact">non renseigné</span>. <b>Hébergement</b> : <span data-cfg="host">GitHub Pages (GitHub Inc.)</span>.</p>
       <p><b>Position</b> : utilisée sur votre appareil pour guider ; elle n'est envoyée qu'aux services de calcul d'itinéraire (Valhalla/OSM) sous forme de coordonnées de départ, et à Open-Meteo / IGN pour la météo et l'altitude (coordonnées arrondies). Aucun compte, aucune publicité, aucun traceur.</p>
       <p><b>Signalements et partage communautaire</b> (activé par défaut, désactivable dans Mon Espace › Réglages avancés) : la position et le texte d'un obstacle ou d'un vote signalé sont publics et visibles de tous, puis expirent. Pour afficher les obstacles proches, la position du centre de la carte (arrondie par le serveur de la zone) est envoyée à notre serveur Supabase. Désactivé : tout reste sur votre appareil. Flux temps réel : si un flux de transport refuse l'accès direct, l'appli peut passer par un relais public (corsproxy.io), qui voit l'adresse du flux et votre adresse IP, mais pas votre position.</p>
       <p><b>Alerte SOS / contacts</b> : le message n'est envoyé que sur votre action, via votre application de messagerie.</p>
@@ -2418,6 +2418,12 @@
     // Partage communautaire ACTIVÉ PAR DÉFAUT : projet Supabase « gps-pmr ». Seule la clé PUBLIQUE (publishable/anon) est intégrée : elle est faite pour être visible,
     // la sécurité repose sur les règles RLS de supabase/schema.sql. Ne mettez JAMAIS ici une clé « secret » ou « service_role ».
     // Surcharge possible par appareil : Mon Espace › Réglages avancés › « Configuration avancée / Auto-hébergement ».
+    // Informations légales : à renseigner ICI UNE SEULE FOIS (affichées dans « À propos »). Vide = « non renseigné ».
+    const APP_CONFIG = {
+      PUBLISHER_NAME: "",                       // nom ou pseudo de l'éditeur, ex. "Prénom Nom"
+      CONTACT_EMAIL: "",                        // e-mail de contact public, ex. "contact@exemple.fr"
+      HOST_NAME: "GitHub Pages (GitHub Inc.)"   // hébergeur
+    };
     const SUPABASE_URL = "https://mhlklrhekeewclpbmski.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_oVRTmpdTyUGgLEg48Z_kVw_0mz8gjWZ";
     // Relais CORS par défaut pour les flux temps réel (GTFS-RT) qui n'autorisent pas l'accès direct depuis un navigateur. Modèle « https://…{url} ».
@@ -12462,7 +12468,11 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     function pmrPurgeLocalObstacles(list) { const now = Date.now(); return (list || []).filter(o => !o.expires || o.expires > now); }
 
     // ---------- Mentions légales, vie privée, consentement ----------
-    function openAbout() { const d = gid("aboutDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+    function renderLegal() {
+      const set = (k, v, mail) => { const e = document.querySelector('#aboutLegal [data-cfg="' + k + '"]'); if (!e || !v) return; e.textContent = ""; if (mail && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v)) { const a = document.createElement("a"); a.href = "mailto:" + v; a.textContent = v; e.appendChild(a); } else e.textContent = v; };
+      set("publisher", String(APP_CONFIG.PUBLISHER_NAME || "").trim()); set("contact", String(APP_CONFIG.CONTACT_EMAIL || "").trim(), true); set("host", String(APP_CONFIG.HOST_NAME || "").trim());
+    }
+    function openAbout() { try { renderLegal(); } catch {} const d = gid("aboutDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
     async function pmrEraseLocalData() {
       if (!confirm("Effacer toutes les données enregistrées sur cet appareil (favoris, réglages, packs hors ligne, signalements locaux) ?")) return;
       try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(gps_pmr|angers_|pmr_|acceslibre_|sb_)/.test(k)) ks.push(k); } ks.forEach(k => localStorage.removeItem(k)); } catch {}

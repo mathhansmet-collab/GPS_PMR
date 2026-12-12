@@ -1,0 +1,33 @@
+// Étape 2 : partage communautaire par défaut (constantes), interrupteur/surcharge, relais CORS en secours
+const { chromium } = require('playwright'); const http=require('http'), fs=require('fs'), path=require('path');
+const S=path.resolve('..'), ROOT='/tmp/deploy91', PORT=8841;
+fs.rmSync(ROOT,{recursive:true,force:true}); fs.mkdirSync(ROOT+'/icons',{recursive:true});
+fs.copyFileSync(S+'/gps-pmr.html',ROOT+'/index.html'); fs.copyFileSync(S+'/pwa/sw.js',ROOT+'/sw.js'); fs.copyFileSync(S+'/pwa/manifest.json',ROOT+'/manifest.json');
+for(const f of fs.readdirSync(S)) if(/\.js$/.test(f)&&!/^(sw)\.js$/.test(f)) fs.copyFileSync(S+'/'+f,ROOT+'/'+f);
+fs.cpSync(S+'/vendor',ROOT+'/vendor',{recursive:true}); for(const f of fs.readdirSync(S+'/icons')) fs.copyFileSync(S+'/icons/'+f,ROOT+'/icons/'+f);
+const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css'};
+const srv=http.createServer((q,r)=>{ const u=decodeURIComponent(q.url.split('?')[0]); const f=path.join(ROOT,u==='/'?'index.html':u); if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.statusCode=404;return r.end();} r.setHeader('content-type',T[path.extname(f)]||'application/octet-stream'); r.end(fs.readFileSync(f)); }).listen(PORT);
+let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefined?'':JSON.stringify(x).slice(0,500));} else console.log('✅',m); };
+(async()=>{
+  const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  const ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block',acceptDownloads:true});
+  await ctx.addInitScript(()=>{ window.__csp=[]; document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI)); });
+  const seen=[]; let proxyMode='ok';
+  await ctx.route('**/*',async r=>{ const rq=r.request(), u=rq.url(); if(u.startsWith('http://localhost:'+PORT)) return r.fallback();
+    seen.push({u,h:rq.headers()});
+    if(/^https:\/\/corsproxy\.io\//.test(u)) return proxyMode==='ok'?r.fulfill({status:200,contentType:'application/octet-stream',headers:{'access-control-allow-origin':'*'},body:'PROXY'}):r.fulfill({status:429,body:'no'});
+    if(/feed\.example\.org/.test(u)) return r.abort('failed');
+    return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#e8edf0"}}],"elements":[],"results":[],"features":[]}'}); });
+  const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+  await p.addInitScript(()=>{ try{localStorage.setItem('sb_off','1');}catch{} });
+  await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000}); await p.waitForTimeout(2000);
+  ok(await p.evaluate(()=>!/À compléter/.test(document.documentElement.innerHTML.replace(/<script[\s\S]*?<\/script>/g,''))),'plus aucun « [À compléter] » dans la page');
+  await p.evaluate(()=>{ APP_CONFIG.PUBLISHER_NAME='Test Éditeur'; APP_CONFIG.CONTACT_EMAIL='a@b.fr'; openAbout(); });
+  let t=await p.evaluate(()=>({txt:document.getElementById('aboutLegal').textContent,href:(document.querySelector('#aboutLegal a')||{}).href}));
+  ok(/Test Éditeur/.test(t.txt)&&t.href==='mailto:a@b.fr'&&/GitHub Pages/.test(t.txt),'valeurs APP_CONFIG affichées (e-mail cliquable)',t);
+  await p.evaluate(()=>{ gid('aboutDlg').close(); APP_CONFIG.CONTACT_EMAIL='<img src=x onerror=alert(1)>'; APP_CONFIG.PUBLISHER_NAME='<b>x</b>'; openAbout(); });
+  t=await p.evaluate(()=>({img:!!document.querySelector('#aboutLegal img, #aboutLegal b b'),txt:document.getElementById('aboutLegal').textContent}));
+  ok(!t.img&&/<b>x<\/b>/.test(t.txt),'valeurs injectées en texte seul (pas de HTML)',t);
+  ok(errs.length===0,'aucune erreur de page',errs);
+  await b.close(); srv.close(); console.log(fails?fails+' échec(s)':'OK'); process.exit(fails?1:0);
+})();
