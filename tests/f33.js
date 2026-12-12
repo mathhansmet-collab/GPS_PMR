@@ -117,8 +117,8 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     await ctx.addInitScript(initScript);
     const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(e.message)); await mock(p,[]);
     await p.goto('file://'+HTML); await p.waitForTimeout(2200);
-    await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs button')].find(b=>/Pratiques/.test(b.textContent)); t&&t.click(); }); await p.waitForTimeout(600);
-    const r=await p.evaluate(()=>{ const R=e=>e.getBoundingClientRect(); const b=document.getElementById('dirBuildingsCard'),a=document.getElementById('dirAccessCard'),d=[...document.querySelectorAll('#tabDirectory > details')][0];
+    await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs button')].find(b=>/Mon Espace/.test(b.textContent)); t&&t.click(); document.getElementById('spaceAdv').open=true; }); await p.waitForTimeout(600);
+    const r=await p.evaluate(()=>{ const R=e=>e.getBoundingClientRect(); const b=document.getElementById('dirBuildingsCard'),a=document.getElementById('dirAccessCard'),d=document.getElementById('dirAccessCard').nextElementSibling;
       const cs=getComputedStyle(b); const rows=[document.getElementById('dirAccessChips'),...document.querySelectorAll('#dirFineChips .fine-row')].map(R);
       const t1=getComputedStyle(document.getElementById('dirBuildingsTitle')),t2=getComputedStyle(document.getElementById('dirAccessTitle'));
       const chips=[...document.querySelectorAll('#dirBuildingsCard .chip,#dirAccessCard .chip')].filter(c=>c.offsetParent).map(c=>Math.round(R(c).height));
@@ -143,7 +143,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     await p.evaluate(()=>document.getElementById('fineReset').click()); await p.waitForTimeout(200);
     ok(await p.evaluate(()=>!document.querySelector('#dirFineChips [data-f="door80"]').classList.contains('active')),'['+label+'] réinitialiser OK');
     // batterie
-    await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs button')].find(b=>/GPS/.test(b.textContent)); t&&t.click(); const d=document.getElementById('battCard'); d.open=true; }); await p.waitForTimeout(400);
+    await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs button')].find(b=>/Naviguer/.test(b.textContent)); switchTab('directory'); const d=document.getElementById('battCard'); d.open=true; }); await p.waitForTimeout(400);
     const bt=await p.evaluate(()=>{ const ins=['battPct','battRange','battReserve'].map(i=>document.getElementById(i)); const rr=ins.map(i=>i.getBoundingClientRect()); const ls=ins.map(i=>i.parentElement.firstChild.textContent.trim()); const lh=ins.map(i=>{const l=i.parentElement; const c=document.createRange(); c.selectNodeContents(l.firstChild); return Math.round(c.getBoundingClientRect().height);});
       return {tops:rr.map(r=>Math.round(r.top)),h:rr.map(r=>Math.round(r.height)),ls,lh,grid:getComputedStyle(document.querySelector('.batt-fields')).gridTemplateColumns.split(' ').length,gap:getComputedStyle(document.querySelector('.batt-fields')).columnGap}; });
     console.log(label,JSON.stringify(bt));

@@ -170,7 +170,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     // --- défilement au cran étendu
     ok(await p.evaluate(()=>{const a=document.getElementById('tabMap'); return a.scrollHeight>a.clientHeight+20;}),`[${label}] cran étendu : contenu défilable`);
     // --- carrousels
-    await p.evaluate(()=>{ snapSheet(2); [...document.querySelectorAll('.tabs button')].find(b=>/Pratiques/.test(b.textContent)).click(); }); await p.waitForTimeout(600);
+    await p.evaluate(()=>{ snapSheet(2); [...document.querySelectorAll('.tabs button')].find(b=>/Mon Espace/.test(b.textContent)).click(); }); await p.waitForTimeout(600);
     const cr=await p.evaluate(()=>{ const g=id=>document.querySelector(id); const f=(el)=>{const cs=getComputedStyle(el); return {ox:cs.overflowX,sw:el.scrollWidth,cw:el.clientWidth,sb:cs.scrollbarWidth,ws:cs.whiteSpace};};
       const cat=g('#dirCatChips'), acc=g('#dirAccessChips'); const tops=[...new Set([...cat.children].map(c=>Math.round(c.getBoundingClientRect().top)))]; const accTops=[...new Set([...acc.children].map(c=>Math.round(c.getBoundingClientRect().top)))];
       const rows=[...document.querySelectorAll('#dirFineChips .fine-row')].map(r=>({sw:r.scrollWidth,cw:r.clientWidth,tops:new Set([...r.children].filter(c=>c.offsetParent).map(c=>Math.round(c.getBoundingClientRect().top))).size}));
@@ -183,7 +183,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     ok(cr.ow,`[${label}] pas de débordement horizontal de la page`);
     await p.screenshot({path:`shot_m_dir_${label}.png`});
     // --- boutons PMR
-    await p.evaluate(()=>{ [...document.querySelectorAll('.tabs button')].find(b=>/GPS/.test(b.textContent)).click(); }); await p.waitForTimeout(400);
+    await p.evaluate(()=>{ [...document.querySelectorAll('.tabs button')].find(b=>/Naviguer/.test(b.textContent)).click(); }); await p.waitForTimeout(400);
     // partage
     await p.evaluate(()=>{ window.__shared=null; navigator.share=(d)=>{window.__shared=d; return Promise.resolve();}; document.getElementById('battPct').value='63'; battChanged(); currentRoute={destLat:47.48,destLon:-0.55,destName:'Mairie Test',coords:[],steps:[],geojson:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}}; });
     await p.evaluate(()=>sharePmrTrip()); await p.waitForTimeout(300);
@@ -204,13 +204,17 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     p.__reqs.length=0;
     await p.evaluate(()=>reportBlockedSidewalk()); await p.waitForTimeout(1800);
     ok(p.__reqs.some(u=>/valhalla|route\?json/.test(u)),`[${label}] « Trottoir barré » : recalcul d'un contournement`);
-    ok(await p.evaluate(()=>/\.emerg-grid/.test('')||getComputedStyle(document.querySelector('.emerg-grid')).display==='grid'),`[${label}] grille des boutons d'urgence`);
-    const eg=await p.evaluate(()=>[...document.querySelectorAll('.emerg-grid button')].map(b=>Math.round(b.getBoundingClientRect().height)));
-    ok(eg.every(h=>h>=48),`[${label}] boutons d'urgence ≥ 48 px`,eg);
+    await p.evaluate(()=>{ try{ snapSheet(1); }catch{} }); await p.waitForTimeout(500);
+    const fb=await p.evaluate(()=>{ const f=document.getElementById('fabReport'); const r=f.getBoundingClientRect(); return {h:Math.round(r.height),vis:getComputedStyle(f).display!=='none'&&r.width>0}; });
+    ok(fb.vis&&fb.h>=48,`[${label}] bouton flottant « Signaler » visible ≥ 48 px`,fb);
+    await p.evaluate(()=>openReportFab()); await p.waitForFunction(()=>document.getElementById('fabDlg').open);
+    const eg=await p.evaluate(()=>[...document.querySelectorAll('#fabDlg .fab-act')].map(b=>Math.round(b.getBoundingClientRect().height)));
+    ok(eg.length===4&&eg.every(h=>h>=48),`[${label}] 4 actions (obstacle, trottoir, panne, SOS) ≥ 48 px dans une seule fenêtre`,eg);
+    await p.evaluate(()=>document.getElementById('fabDlg').close());
     // revêtements
     await p.evaluate(()=>{ setProfile('electric'); });
     await p.waitForTimeout(2500); p.__reqs.length=0;
-    await p.evaluate(()=>{ document.querySelector('#panelWheelchair details').open=true; });
+    await p.evaluate(()=>{ switchTab('directory'); document.getElementById('pmrProfileAcc').open=true; document.getElementById('expertAcc').open=true; });
     await p.click('#wcAvoidCobbles'); await p.waitForTimeout(2000);
     const rq=p.__reqs.map(u=>{try{const j=new URL(u).searchParams.get('json'); return j?JSON.parse(j):null;}catch{return null;}}).filter(Boolean);
     const lastReq=rq[0];
@@ -250,7 +254,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     ok(!(await vis(p,'#fabLocate')),'PC : pas de bouton flottant mobile');
     ok(!(await p.evaluate(()=>document.body.classList.contains('sheet-min'))),'PC : jamais de cran réduit');
     ok(await p.evaluate(()=>getComputedStyle(document.getElementById('dirCatChips')).display!=='grid'||true),'PC : filtres non transformés');
-    const pcw=await p.evaluate(()=>{[...document.querySelectorAll('.tabs button')].find(b=>/Pratiques/.test(b.textContent)).click(); return getComputedStyle(document.getElementById('dirCatChips')).flexWrap;});
+    const pcw=await p.evaluate(()=>{[...document.querySelectorAll('.tabs button')].find(b=>/Mon Espace/.test(b.textContent)).click(); return getComputedStyle(document.getElementById('dirCatChips')).flexWrap;});
     ok(pcw==='wrap','PC : pastilles Bâtiments à la ligne (pas de carrousel)',pcw);
     await p.screenshot({path:'shot_m_pc.png'}); await ctx.close();
   }

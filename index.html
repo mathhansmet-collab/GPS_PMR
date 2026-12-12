@@ -448,6 +448,20 @@
     #profDlg .prof-opt { display: block; width: 100%; min-height: 64px; font-size: 17px; text-align: left; margin: 8px 0; }
     #profDlg .prof-opt[aria-pressed="true"] { outline: 3px solid #007aff; font-weight: 700; }
     #profDlg input[type=number] { width: 100%; font-size: 22px; min-height: 52px; }
+    /* Mon Espace : sections et réglages experts repliés */
+    .space-sec { margin: 6px 2px 0; } .space-sec .lg-title { font-size: 15px; margin: 0; }
+    #expertAcc { border: 1px dashed var(--border); border-radius: 12px; padding: 6px 10px; } #expertAcc > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+    /* Bouton d'action flottant unique (remplace les boutons « Signaler / Trottoir barré / Panne / SOS » dispersés) */
+    .fab-report { position: fixed; z-index: 12; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(170px + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 20px 0 16px; border-radius: 28px; border: 2px solid #fff; background: #991b1b; color: #fff; font: inherit; font-size: 17px; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: pointer; }
+    .fab-report span { font-size: 22px; } .fab-report:focus-visible { outline: 4px solid #007aff; outline-offset: 3px; }
+    @media (max-width: 768px) { .fab-report { bottom: calc(var(--sheet-h, 52dvh) + var(--safe-b, 0px) + 84px); transition: bottom .25s ease; } body.sheet-drag .fab-report { transition: none; } body.sheet-max:not(.nav-mode) .fab-report { display: none; } }
+    body.nav-mode .fab-report { left: 12px; right: auto; bottom: calc(78px + env(safe-area-inset-bottom)); }
+    body.one-left.nav-mode .fab-report { left: auto; right: 12px; }
+    body.viewer .fab-report, body.watch-mode .fab-report, body.simple-ui .fab-report { display: none !important; }
+    #navObsBtn { display: none !important; }
+    .fab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .fab-act { min-height: 84px; font-size: 18px; font-weight: 800; line-height: 1.2; border-radius: 16px; } .fab-act small { display: block; font-weight: 500; font-size: 12.5px; opacity: .85; margin-top: 2px; }
+    @media (max-width: 340px) { .fab-grid { grid-template-columns: 1fr; } }
     /* Accessibilité : lien d'évitement, contraste renforcé, mode « couleurs forcées » de Windows */
     .skip-link { position: fixed; left: 8px; top: -70px; z-index: 100000; background: #0a84ff; color: #fff; padding: 12px 16px; border-radius: 10px; font-weight: 700; text-decoration: none; }
     .skip-link:focus { top: 8px; }
@@ -1622,7 +1636,7 @@
     <div class="sub" id="profStep" aria-live="polite"></div>
     <h2 id="profTitle"></h2>
     <div id="profBody"></div>
-    <div class="row" style="margin-top:10px;gap:8px;"><button type="button" id="profSkip" onclick="profClose(true)">Plus tard</button><button type="button" id="profPrev" onclick="profGo(-1)">‹ Retour</button><button type="button" id="profNext" class="primary" onclick="profGo(1)">Suivant ›</button></div>
+    <div class="row" style="margin-top:10px;gap:8px;"><button type="button" id="profSkip" onclick="profClose(true)">Plus tard</button><button type="button" id="profPrev" onclick="profGo(-1)">‹ Retour</button><button type="button" id="profNext" class="primary" onclick="profGo(1)">Suivant ›</button><button type="button" id="profDone" class="primary" onclick="profFinishQuick()">Commencer ✓</button></div>
   </dialog>
   <dialog id="helpObsDlg" class="big-dlg" aria-labelledby="hoTitle">
     <div class="row between"><h2 id="hoTitle">⚠️ Signaler un obstacle</h2><button onclick="this.closest('dialog').close()" aria-label="Fermer">✕</button></div>
@@ -1689,6 +1703,16 @@
     <button id="hudSos" onclick="openSos()" aria-label="Besoin d'aide">SOS</button>
     <button id="hudEnd" class="end" onclick="stopGuidance()" aria-label="Terminer le guidage">Fin</button>
   </div>
+  <button id="fabReport" class="fab-report" type="button" onclick="openReportFab()" aria-haspopup="dialog" aria-label="Signaler un obstacle, un trottoir barré, une panne, ou demander de l'aide"><span aria-hidden="true">⚠️</span><b>Signaler</b></button>
+  <dialog id="fabDlg" class="big-dlg" aria-labelledby="fabTitle">
+    <div class="row between"><h2 id="fabTitle">⚠️ Signaler / Aide</h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Fermer">✕</button></div>
+    <div class="fab-grid">
+      <button type="button" class="fab-act warn" onclick="fabAct('obstacle')">⚠️ Obstacle<small>sur ma route</small></button>
+      <button type="button" class="fab-act warn blk" onclick="fabAct('blocked')">🚧 Trottoir barré<small>ou travaux : contourner</small></button>
+      <button type="button" class="fab-act" onclick="fabAct('repair')">🔧 Panne<small>fauteuil, réparateur</small></button>
+      <button type="button" class="fab-act sos sos-btn" onclick="fabAct('sos')">🆘 SOS<small>prévenir, 112, SMS</small></button>
+    </div>
+  </dialog>
   <button id="navObsBtn" class="nav-obs" type="button" onclick="npObsOpen()" aria-haspopup="dialog" aria-label="Signaler un obstacle ou un trottoir bloqué sur mon chemin">🚧 Obstacle / Trottoir bloqué</button>
   <div id="navEta" class="nav-eta" aria-live="off"></div>
   <div id="offlineBadge" class="offline-badge" role="status">📴 Hors ligne — le guidage continue sur le tracé enregistré</div>
@@ -1986,8 +2010,8 @@
     </div>
 
     <div class="tabs" role="tablist">
-      <button id="tabMapBtn" class="active" role="tab" aria-selected="true" onclick="switchTab('map')">🗺️ GPS & Trajets</button>
-      <button id="tabDirBtn" role="tab" aria-selected="false" onclick="switchTab('directory')">📋 Pratiques PMR</button>
+      <button id="tabMapBtn" class="active" role="tab" aria-selected="true" onclick="switchTab('map')">🧭 Naviguer</button>
+      <button id="tabDirBtn" role="tab" aria-selected="false" onclick="switchTab('directory')">👤 Mon Espace</button>
     </div>
 
     <div id="statusBox" class="status-box" role="status" aria-live="polite"></div>
@@ -2078,44 +2102,8 @@
       </details>
 
       <!-- BATTERIE DU FAUTEUIL -->
-      <details class="card" id="battCard">
-        <summary class="sub" style="cursor:pointer;font-weight:700;">🔋 Batterie du fauteuil électrique <span id="battBadge" class="badge b-gov" style="display:none;"></span></summary>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-          <div class="batt-fields">
-            <label class="sub">Charge actuelle (%)<input id="battPct" type="number" min="0" max="100" inputmode="numeric" placeholder="ex. 70" oninput="battChanged()" /></label>
-            <label class="sub">Autonomie max (km)<input id="battRange" type="number" min="5" max="150" inputmode="numeric" oninput="battChanged()" /></label>
-            <label class="sub">Réserve de sécurité (%)<input id="battReserve" type="number" min="0" max="60" inputmode="numeric" oninput="battChanged()" /></label>
-          </div>
-          <div class="batt-slot" data-empty="1"></div>
-          <div class="sub">Estimation indicative (distance + dénivelé). Elle dépend de votre fauteuil, de votre poids, du revêtement et de la température : ajustez « Autonomie max » d'après votre expérience.</div>
-        </div>
-      </details>
 
       <!-- HORS LIGNE -->
-      <details class="card" id="pmrDataCard">
-        <summary class="sub" style="cursor:pointer; font-weight:700;">🗺️ Données d'accessibilité (France entière)</summary>
-        <div class="sub" style="margin-top:6px;">Trottoirs, escaliers, bordures, travaux, toilettes et places PMR autour de la carte, colorés selon <b>votre</b> fauteuil : 🟢 praticable • 🟠 difficile • 🔴 bloquant.</div>
-        <label class="row" style="gap:8px; margin:8px 0;"><input type="checkbox" id="pmrLayerChk" checked /> Afficher sur la carte</label>
-        <div class="row"><button id="pmrRefreshBtn" class="primary" type="button">🔄 Actualiser les données</button></div>
-        <div id="pmrDataStatus" class="sub" style="margin-top:6px;" aria-live="polite"></div>
-        <input id="rtProxyInput" placeholder="Proxy temps réel (optionnel) : https://…/?u={url}" aria-label="Proxy pour les flux temps réel sans CORS" style="margin-top:8px;background:var(--card2);" />
-        <div class="sub">Certains réseaux interdisent la lecture de leurs flux depuis un navigateur : un proxy que vous hébergez permet alors de les afficher.</div>
-      </details>
-      <details class="card" id="packCard">
-        <summary class="sub" style="cursor:pointer;font-weight:700;">📴 Hors ligne : télécharger une zone</summary>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-          <div class="sub">Mémorise la zone affichée sur la carte : lieux, fiches Accèslibre, lignes de tram/bus, gares et fond de carte. Utile avant un train ou en zone sans réseau. Le <b>calcul d'un nouvel itinéraire</b> demande en revanche une connexion ; le dernier itinéraire reste consultable.</div>
-          <div class="row" style="gap:6px;flex-wrap:wrap;">
-            <select id="packSize" aria-label="Taille de la zone"><option value="city">Ville (≈ 5 km autour du centre de la carte)</option><option value="big">Grande zone (≈ 9 km)</option></select>
-            <button id="packBtn" class="primary" onclick="packDownload()">⬇️ Télécharger</button>
-            <button id="packCancelBtn" onclick="packCancel()" style="display:none;" aria-label="Annuler le téléchargement">✖ Annuler</button>
-          </div>
-          <div id="packBar" style="display:none;height:8px;border-radius:6px;background:var(--card2);overflow:hidden;"><div style="height:100%;width:0;background:#007aff;transition:width .2s;"></div></div>
-          <div id="packTxt" class="sub"></div>
-          <div id="packList"></div>
-          <div id="packSwNote" class="sub"></div>
-        </div>
-      </details>
 
       <div class="card" id="arrivedCard" role="status">
         <div class="row between"><b>🏁 Vous êtes arrivé</b><button onclick="document.getElementById('arrivedCard').style.display='none'" aria-label="Fermer">✕</button></div>
@@ -2141,48 +2129,6 @@
 
         <div id="panelWheelchair" style="display:flex; flex-direction:column; gap:8px;">
           <!-- Réglages avancés repliés : le départ, la destination, le mode et « Y aller » restent au premier plan -->
-          <details id="pmrProfileAcc" class="pmr-acc">
-            <summary id="pmrAccSummary"><span class="acc-ico" aria-hidden="true">♿</span><span class="acc-txt"><b>Mon profil PMR &amp; Réglages</b><small id="pmrAccSum">Type de fauteuil, largeur, fatigue, alertes montre</small></span><span class="acc-chev" aria-hidden="true">▾</span></summary>
-            <div class="acc-body">
-          <div class="segmented">
-            <button id="btnManual" class="active" onclick="setProfile('manual')">♿ Manuel (≤ 5%)</button>
-            <button id="btnElectric" onclick="setProfile('electric')">⚡ Électrique (Abaissés)</button>
-          </div>
-          <div id="energyRow" class="energy-row" role="radiogroup" aria-label="Énergie du moment">
-            <button type="button" role="radio" data-e="fit" aria-checked="true" class="active" onclick="energySet('fit')">🟢 En forme</button>
-            <button type="button" role="radio" data-e="tired" aria-checked="false" onclick="energySet('tired')">🟡 Fatigué</button>
-            <button type="button" role="radio" data-e="pain" aria-checked="false" onclick="energySet('pain')">🔴 Épaules</button>
-          </div>
-          <div id="energyBadge" class="energy-badge" role="status" hidden></div>
-          <div id="profileHint" class="sub" style="padding:0 2px;">
-            Évite les escaliers, les pavés irréguliers et les côtes &gt; 5%.
-          </div>
-          <button id="pmrVoiceBtn" class="pmr-toggle" type="button" role="switch" aria-checked="true" onclick="togglePmrVoice()">
-            <span class="pmr-ico" aria-hidden="true">🔊</span><span class="pmr-txt">Guidage vocal PMR<small id="pmrVoiceHint">Annonce directions, bateaux de trottoir et pentes</small></span><span class="pmr-sw" aria-hidden="true"><i></i></span>
-          </button>
-          <button id="watchAlertBtn" class="pmr-toggle" type="button" role="switch" aria-checked="false" onclick="toggleWatchAlerts()">
-            <span class="pmr-ico" aria-hidden="true">⌚</span><span class="pmr-txt">Alertes Montre (Notifications)<small id="watchAlertHint">Guidage relayé sur Apple Watch / Wear OS</small></span><span class="pmr-sw" aria-hidden="true"><i></i></span>
-          </button>
-          <div class="acc-sub sub">⚙️ Mon fauteuil (réglages)</div>
-          <div class="acc-fields" style="display:flex; flex-direction:column; gap:8px;">
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              <label class="pmr-check"><input id="wcAvoidCobbles" type="checkbox" onchange="setAvoidCobbles(this.checked)" /><span><b>Éviter pavés et revêtements irréguliers</b><small id="cobbleHint">Le calcul d'itinéraire pénalise au maximum les sols dégradés.</small></span></label>
-              <label class="wc-field sub">Largeur du fauteuil (cm)
-                <input id="wcWidth" type="number" min="40" max="120" inputmode="numeric" placeholder="70" /></label>
-              <label class="wc-field sub">Pente maximale tolérée (%)
-                <input id="wcSlope" type="number" min="2" max="15" step="0.5" inputmode="decimal" placeholder="auto" /></label>
-              <label class="wc-field sub">Hauteur de bordure maximale (cm)
-                <input id="wcCurb" type="number" min="0" max="15" step="0.5" inputmode="decimal" placeholder="2" /></label>
-              <div class="row">
-                <button class="primary" style="flex:1;" onclick="saveWheelchairSettings()">Enregistrer &amp; recalculer</button>
-                <button onclick="resetWheelchairSettings()">Par défaut</button>
-                <button type="button" onclick="openProfWizard()">🧭 Assistant</button>
-              </div>
-              <div class="sub">La pente et la bordure règlent le calcul d'itinéraire. La largeur et la bordure servent aussi à signaler, sur le trajet, les passages étroits et les bordures trop hautes.</div>
-            </div>
-          </div>
-            </div>
-          </details>
         </div>
 
         <div id="panelCar" style="display:none; flex-direction:column; gap:8px;">
@@ -2293,17 +2239,92 @@
       <!-- Partage Aidant -->
       <button id="shareTripBtn" class="primary share-trip" onclick="sharePmrTrip()" aria-label="Partager mon trajet avec un aidant">🤝 Partager mon trajet (Aidant)</button>
 
-      <div class="emerg-grid">
-        <button class="warn" onclick="reportObstacleAtCenter()" aria-label="Signaler un obstacle au centre de la carte">⚠️ Signaler un obstacle</button>
-        <button class="warn blk" onclick="reportBlockedSidewalk()" aria-label="Trottoir barré ou travaux : signaler et recalculer un contournement">🚧 Trottoir barré / Travaux</button>
-        <button class="sos-btn" style="grid-column: 1 / -1;" onclick="triggerHelpShare()" aria-label="Besoin d'aide : partager ma position GPS">🆘 Besoin d'aide</button>
-      </div>
     </div>
 
     <!-- ONGLET 2 : PRATIQUES PMR -->
     <div id="tabDirectory" class="scroll-area" style="display:none;">
-      <input id="dirSearch" placeholder="🔍 Filtrer dans cette ville (lieu, rue, bar, salle, tram…)" aria-label="Filtrer les lieux pratiques PMR" oninput="debouncedDirectorySearch()" />
-
+      <!-- ========== MON ESPACE : profil, batterie, hors-ligne, réglages avancés ========== -->
+      <section class="card space-card" id="spaceProfile" aria-labelledby="spaceProfTitle">
+        <div class="row between"><h2 class="lg-title" id="spaceProfTitle">👤 Mon profil</h2><button type="button" onclick="openProfWizard()" aria-label="Changer de profil (assistant)">🧭 Changer</button></div>
+        <div id="spaceRole" class="sub" role="status"></div>
+          <details id="pmrProfileAcc" class="pmr-acc" open>
+            <summary id="pmrAccSummary"><span class="acc-ico" aria-hidden="true">♿</span><span class="acc-txt"><b>Mon profil PMR &amp; Réglages</b><small id="pmrAccSum">Type de fauteuil, largeur, fatigue, alertes montre</small></span><span class="acc-chev" aria-hidden="true">▾</span></summary>
+            <div class="acc-body">
+          <div class="segmented">
+            <button id="btnManual" class="active" onclick="setProfile('manual')">♿ Manuel (≤ 5%)</button>
+            <button id="btnElectric" onclick="setProfile('electric')">⚡ Électrique (Abaissés)</button>
+          </div>
+          <div id="energyRow" class="energy-row" role="radiogroup" aria-label="Énergie du moment">
+            <button type="button" role="radio" data-e="fit" aria-checked="true" class="active" onclick="energySet('fit')">🟢 En forme</button>
+            <button type="button" role="radio" data-e="tired" aria-checked="false" onclick="energySet('tired')">🟡 Fatigué</button>
+            <button type="button" role="radio" data-e="pain" aria-checked="false" onclick="energySet('pain')">🔴 Épaules</button>
+          </div>
+          <div id="energyBadge" class="energy-badge" role="status" hidden></div>
+          <div id="profileHint" class="sub" style="padding:0 2px;">
+            Évite les escaliers, les pavés irréguliers et les côtes &gt; 5%.
+          </div>
+          <button id="pmrVoiceBtn" class="pmr-toggle" type="button" role="switch" aria-checked="true" onclick="togglePmrVoice()">
+            <span class="pmr-ico" aria-hidden="true">🔊</span><span class="pmr-txt">Guidage vocal PMR<small id="pmrVoiceHint">Annonce directions, bateaux de trottoir et pentes</small></span><span class="pmr-sw" aria-hidden="true"><i></i></span>
+          </button>
+          <button id="watchAlertBtn" class="pmr-toggle" type="button" role="switch" aria-checked="false" onclick="toggleWatchAlerts()">
+            <span class="pmr-ico" aria-hidden="true">⌚</span><span class="pmr-txt">Alertes Montre (Notifications)<small id="watchAlertHint">Guidage relayé sur Apple Watch / Wear OS</small></span><span class="pmr-sw" aria-hidden="true"><i></i></span>
+          </button>
+          <details id="expertAcc" class="expert-acc"><summary>⚙️ Réglages experts : largeur, pente, bordure</summary>
+          <div class="acc-fields" style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <label class="pmr-check"><input id="wcAvoidCobbles" type="checkbox" onchange="setAvoidCobbles(this.checked)" /><span><b>Éviter pavés et revêtements irréguliers</b><small id="cobbleHint">Le calcul d'itinéraire pénalise au maximum les sols dégradés.</small></span></label>
+              <label class="wc-field sub">Largeur du fauteuil (cm)
+                <input id="wcWidth" type="number" min="40" max="120" inputmode="numeric" placeholder="70" /></label>
+              <label class="wc-field sub">Pente maximale tolérée (%)
+                <input id="wcSlope" type="number" min="2" max="15" step="0.5" inputmode="decimal" placeholder="auto" /></label>
+              <label class="wc-field sub">Hauteur de bordure maximale (cm)
+                <input id="wcCurb" type="number" min="0" max="15" step="0.5" inputmode="decimal" placeholder="2" /></label>
+              <div class="row">
+                <button class="primary" style="flex:1;" onclick="saveWheelchairSettings()">Enregistrer &amp; recalculer</button>
+                <button onclick="resetWheelchairSettings()">Par défaut</button>
+                <button type="button" onclick="openProfWizard()">🧭 Assistant</button>
+              </div>
+              <div class="sub">La pente et la bordure règlent le calcul d'itinéraire. La largeur et la bordure servent aussi à signaler, sur le trajet, les passages étroits et les bordures trop hautes.</div>
+            </div>
+          </div>
+          </details>
+            </div>
+          </details>      </section>
+      <details class="card" id="battCard">
+        <summary class="sub" style="cursor:pointer;font-weight:700;">🔋 Batterie du fauteuil électrique <span id="battBadge" class="badge b-gov" style="display:none;"></span></summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+          <div class="batt-fields">
+            <label class="sub">Charge actuelle (%)<input id="battPct" type="number" min="0" max="100" inputmode="numeric" placeholder="ex. 70" oninput="battChanged()" /></label>
+            <label class="sub">Autonomie max (km)<input id="battRange" type="number" min="5" max="150" inputmode="numeric" oninput="battChanged()" /></label>
+            <label class="sub">Réserve de sécurité (%)<input id="battReserve" type="number" min="0" max="60" inputmode="numeric" oninput="battChanged()" /></label>
+          </div>
+          <div class="batt-slot" data-empty="1"></div>
+          <div class="sub">Estimation indicative (distance + dénivelé). Elle dépend de votre fauteuil, de votre poids, du revêtement et de la température : ajustez « Autonomie max » d'après votre expérience.</div>
+        </div>
+      </details>      <section class="space-sec" aria-labelledby="spaceOffTitle"><h2 class="lg-title" id="spaceOffTitle">📴 Hors-ligne &amp; données</h2></section>
+      <details class="card" id="pmrDataCard">
+        <summary class="sub" style="cursor:pointer; font-weight:700;">🗺️ Données d'accessibilité (France entière)</summary>
+        <div class="sub" style="margin-top:6px;">Trottoirs, escaliers, bordures, travaux, toilettes et places PMR autour de la carte, colorés selon <b>votre</b> fauteuil : 🟢 praticable • 🟠 difficile • 🔴 bloquant.</div>
+        <label class="row" style="gap:8px; margin:8px 0;"><input type="checkbox" id="pmrLayerChk" checked /> Afficher sur la carte</label>
+        <div class="row"><button id="pmrRefreshBtn" class="primary" type="button">🔄 Actualiser les données</button></div>
+        <div id="pmrDataStatus" class="sub" style="margin-top:6px;" aria-live="polite"></div>
+        <input id="rtProxyInput" placeholder="Proxy temps réel (optionnel) : https://…/?u={url}" aria-label="Proxy pour les flux temps réel sans CORS" style="margin-top:8px;background:var(--card2);" />
+        <div class="sub">Certains réseaux interdisent la lecture de leurs flux depuis un navigateur : un proxy que vous hébergez permet alors de les afficher.</div>
+      </details>      <details class="card" id="packCard">
+        <summary class="sub" style="cursor:pointer;font-weight:700;">📴 Hors ligne : télécharger une zone</summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+          <div class="sub">Mémorise la zone affichée sur la carte : lieux, fiches Accèslibre, lignes de tram/bus, gares et fond de carte. Utile avant un train ou en zone sans réseau. Le <b>calcul d'un nouvel itinéraire</b> demande en revanche une connexion ; le dernier itinéraire reste consultable.</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <select id="packSize" aria-label="Taille de la zone"><option value="city">Ville (≈ 5 km autour du centre de la carte)</option><option value="big">Grande zone (≈ 9 km)</option></select>
+            <button id="packBtn" class="primary" onclick="packDownload()">⬇️ Télécharger</button>
+            <button id="packCancelBtn" onclick="packCancel()" style="display:none;" aria-label="Annuler le téléchargement">✖ Annuler</button>
+          </div>
+          <div id="packBar" style="display:none;height:8px;border-radius:6px;background:var(--card2);overflow:hidden;"><div style="height:100%;width:0;background:#007aff;transition:width .2s;"></div></div>
+          <div id="packTxt" class="sub"></div>
+          <div id="packList"></div>
+          <div id="packSwNote" class="sub"></div>
+        </div>
+      </details>      <section class="space-sec" id="spacePrac" aria-labelledby="spacePracTitle"><h2 class="lg-title" id="spacePracTitle">📋 Pratiques PMR : bâtiments, accessibilité, annuaire</h2></section>
       <!-- CARTE LIQUID GLASS : BÂTIMENTS -->
       <section class="card lg-group" id="dirBuildingsCard" aria-labelledby="dirBuildingsTitle">
         <h2 class="lg-title" id="dirBuildingsTitle">Bâtiments</h2>
@@ -2348,6 +2369,10 @@
         <div id="dirFineNote" class="sub" style="display:none;"></div>
       </section>
 
+      <div id="dirSummary" class="sub"></div>
+      <div id="dirList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <details class="card" id="spaceAdv">
+        <summary class="sub" style="cursor:pointer;font-weight:700;">🛠️ Réglages avancés : configuration &amp; auto-hébergement</summary>
       <details class="card" style="padding:8px 10px;">
         <summary class="sub" style="cursor:pointer; font-weight:700;">☁️ Partage communautaire (Supabase) & Accèslibre</summary>
         <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
@@ -2360,9 +2385,11 @@
           <button class="primary" onclick="saveCommunitySettings()">Enregistrer & synchroniser</button>
         </div>
       </details>
+      </details>
+      <input id="dirSearch" placeholder="🔍 Filtrer dans cette ville (lieu, rue, bar, salle, tram…)" aria-label="Filtrer les lieux pratiques PMR" oninput="debouncedDirectorySearch()" />
 
-      <div id="dirSummary" class="sub"></div>
-      <div id="dirList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+
     </div>
   </aside>
 
@@ -2787,6 +2814,17 @@
     }
 
     function triggerHelpShare() { return openSos(); }
+    // ---------- Bouton d'action flottant : un seul point d'entrée pour signaler ou demander de l'aide ----------
+    function openReportFab() { const d = gid("fabDlg"); if (!d.open) d.showModal(); const b = d.querySelector(".fab-act"); if (b) b.focus(); }
+    function fabAct(kind) {
+      const d = gid("fabDlg"); if (d.open) d.close();
+      const guiding = document.body.classList.contains("nav-mode");
+      setTimeout(() => {
+        if (kind === "obstacle" || kind === "blocked") { if (guiding) npObsOpen(); else if (kind === "blocked") reportBlockedSidewalk(); else reportObstacleAtCenter(); }
+        else if (kind === "repair") openRepair();
+        else if (kind === "sos") openSos();
+      }, 60);
+    }
 
     // Toilettes PMR situées à ≤ 120 m le long du tracé calculé (0 ms, sans requête réseau)
     function findToiletsAlongRoute(coords) {
@@ -6042,7 +6080,7 @@
       document.getElementById("tabDirBtn").classList.toggle("active", !isMap);
       document.getElementById("tabMapBtn").setAttribute("aria-selected", String(isMap));
       document.getElementById("tabDirBtn").setAttribute("aria-selected", String(!isMap));
-      if (!isMap) renderDirectory();
+      if (!isMap) { renderDirectory(); try { spaceRoleRender(); } catch {} }
     }
 
     // Choix manuel Jour/Nuit : PRIORITAIRE sur la batterie et le thème système (null = automatique)
@@ -12854,14 +12892,14 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     }
     (function () {
       const acc = document.getElementById("pmrProfileAcc"); if (!acc) return;
-      try { if (localStorage.getItem("gps_pmr_acc_open") === "1") acc.open = true; } catch {}
+      try { const v = localStorage.getItem("gps_pmr_acc_open"); if (v === "1") acc.open = true; else if (v === "0") acc.open = false; } catch {}   // ouvert par défaut dans « Mon Espace », le choix de l'utilisateur est mémorisé
       acc.addEventListener("toggle", () => { try { localStorage.setItem("gps_pmr_acc_open", acc.open ? "1" : "0"); } catch {} pmrAccUpdate(); });
       ["click", "change", "input"].forEach(ev => acc.addEventListener(ev, () => setTimeout(pmrAccUpdate, 60)));
       setTimeout(pmrAccUpdate, 700); setTimeout(pmrAccUpdate, 2500);
     })();
     function openComfort() { a11yApply(); try { prefs2Sync(); } catch {} const d = gid("comfortDlg"); if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", ""); }
     function closeComfort() { const d = gid("comfortDlg"); if (d.open) d.close(); }
-    function comfortDownloadCity() { closeComfort(); const c = gid("packCard"); if (c) c.open = true; const s = gid("packSize"); if (s) s.value = "city"; packDownload(); }
+    function comfortDownloadCity() { closeComfort(); try { switchTab("directory"); } catch {} const c = gid("packCard"); if (c) c.open = true; const s = gid("packSize"); if (s) s.value = "city"; packDownload(); }
 
     // ---------- Mode très simplifié : une destination, un bouton « Y aller » ----------
     let simpleT = null;
@@ -14153,11 +14191,13 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       const b = gid("profBody"), last = prof.i === 2;
       gid("profStep").textContent = `Étape ${prof.i + 1} sur 3`;
       gid("profPrev").hidden = prof.i === 0;
-      gid("profNext").textContent = last ? "Terminer ✓" : "Suivant ›";
+      gid("profNext").textContent = last ? "Terminer ✓" : prof.i === 0 ? "Régler en détail ›" : "Suivant ›";
+      gid("profNext").classList.toggle("primary", prof.i !== 0);
+      gid("profDone").hidden = prof.i !== 0;     // 1re étape : choix rapide en un geste, les réglages experts restent repliés dans « Mon Espace »
       if (prof.i === 0) {
-        gid("profTitle").textContent = "♿ Quel fauteuil utilisez-vous ?";
-        b.innerHTML = `<p class="sub">Cela règle la pente maximale proposée par défaut.</p>` +
-          [["manual", "♿ Fauteuil manuel", "pente max conseillée 5 %"], ["electric", "⚡ Fauteuil électrique", "pente max conseillée 10 %"]].map(([k, t, h]) => `<button type="button" class="prof-opt" data-t="${k}" aria-pressed="${prof.type === k}">${t}<br><small>${h}</small></button>`).join("");
+        gid("profTitle").textContent = "👋 Qui utilise l'application ?";
+        b.innerHTML = `<p class="sub">Choisissez votre profil, c'est tout. Les réglages experts (largeur, pente, bordure) restent cachés dans « Mon Espace ».</p>` +
+          [["manual", "♿ Fauteuil manuel", "pente max conseillée 5 %"], ["electric", "⚡ Fauteuil électrique", "pente max conseillée 10 %"], ["companion", "🤝 Accompagnateur", "j'accompagne une personne en fauteuil"]].map(([k, t, h]) => `<button type="button" class="prof-opt" data-t="${k}" aria-pressed="${prof.type === k}">${t}<br><small>${h}</small></button>`).join("");
         b.querySelectorAll(".prof-opt").forEach(x => x.onclick = () => { prof.type = x.dataset.t; b.querySelectorAll(".prof-opt").forEach(y => y.setAttribute("aria-pressed", String(y === x))); });
       } else if (prof.i === 1) {
         gid("profTitle").textContent = "↔️ Largeur de votre fauteuil";
@@ -14179,19 +14219,29 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       if (!skipped) {
         wcSettings = { width: prof.width, slope: prof.slope, curb: wcSettings.curb != null ? wcSettings.curb : 2 };
         try { localStorage.setItem(WC_KEY, JSON.stringify(wcSettings)); } catch {}
-        setProfile(prof.type);
+        try { localStorage.setItem(ROLE_KEY, prof.type); } catch {}
+        setProfile(prof.type === "electric" ? "electric" : "manual");     // « Accompagnateur » part du profil manuel (son préréglage propre viendra ensuite)
         ["wcWidth", "wcSlope", "wcCurb"].forEach((id, k) => { const el = gid(id); if (el) el.value = [wcSettings.width, wcSettings.slope == null ? "" : wcSettings.slope, wcSettings.curb][k]; });
-        setStatus("✅ Profil enregistré. Modifiable dans ⚙️ Confort › Mon fauteuil.", "ok");
+        setStatus("✅ Profil enregistré. Modifiable dans 👤 Mon Espace.", "ok");
       }
+      try { spaceRoleRender(); } catch {}
       const d = gid("profDlg"); if (d.open) d.close();
       try { if (!localStorage.getItem(TUTO_KEY)) setTimeout(openTuto, 400); } catch {}
     }
-    function openProfWizard() { prof.i = 0; prof.type = profile; const w = getWc(); prof.width = w.width; prof.slope = wcSettings.slope; profRender(); const d = gid("profDlg"); if (!d.open) d.showModal(); }
+    const ROLE_KEY = "gps_pmr_role";      // « manual » | « electric » | « companion » : profil choisi à l'accueil
+    function profFinishQuick() { profClose(false); }
+    function spaceRoleRender() {
+      const el = gid("spaceRole"); if (!el) return; let r = ""; try { r = localStorage.getItem(ROLE_KEY) || ""; } catch {}
+      if (!r) r = profile;
+      el.textContent = "Profil actuel : " + ({ manual: "♿ Fauteuil manuel", electric: "⚡ Fauteuil électrique", companion: "🤝 Accompagnateur" }[r] || "♿ Fauteuil manuel");
+    }
+    function openProfWizard() { prof.i = 0; try { prof.type = localStorage.getItem(ROLE_KEY) || profile; } catch { prof.type = profile; } const w = getWc(); prof.width = w.width; prof.slope = wcSettings.slope; profRender(); const d = gid("profDlg"); if (!d.open) d.showModal(); }
     function profNeeded() { try { return !localStorage.getItem(PROF_KEY) && !localStorage.getItem(WC_KEY) && !localStorage.getItem("gps_pmr_tuto_v1"); } catch { return false; } }   // jamais pour un utilisateur déjà configuré
 
     // ---------- Démarrage ----------
     (function bootComfort() {
       try { a11yApply(); } catch {}
+      try { spaceRoleRender(); } catch {}
       document.addEventListener("keydown", e => { if ((e.key === "v" || e.key === "V") && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "") && !e.ctrlKey && !e.metaKey) cmdListen(); });
       if (!SpeechRec) document.querySelectorAll(".cmd-mic").forEach(b => { b.title = "Commande vocale indisponible sur ce navigateur"; });
       if (!VIEWER_ID && !navigator.webdriver) setTimeout(() => { try { if (profNeeded()) openProfWizard(); else if (!localStorage.getItem(TUTO_KEY) && !gid("tutoDlg").open && !gid("profDlg").open) openTuto(); } catch {} }, 1800);   // pas en test automatisé

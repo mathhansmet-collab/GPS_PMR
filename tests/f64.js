@@ -40,7 +40,7 @@ const H={'access-control-allow-origin':'*'};
   await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
   ok((await E(()=>typeof NavPlus))==='object','module nav-plus chargé'); ok(bad404.length===0,'aucun 404',bad404);
   const sw=await E(async()=>{ const ks=await caches.keys(); const k=ks.find(x=>/gps-pmr-app-v/.test(x)); const c=await caches.open(k); return {k,np:(await c.keys()).some(r=>/nav-plus\.js/.test(r.url))}; }).catch(()=>null);
-  ok(!sw||(sw.k==='gps-pmr-app-v29'&&sw.np),'cache SW v17 contient nav-plus.js',sw);
+  ok(!sw||(sw.k==='gps-pmr-app-v31'&&sw.np),'cache SW v17 contient nav-plus.js',sw);
 
   const setup=async(o={})=>{ await E(v=>{
       const lat0=47.47, lon0=-0.56, k=111320, cl=Math.cos(lat0*Math.PI/180), dLon=m=>m/(k*cl), idx=m=>m/10;
@@ -103,9 +103,9 @@ const H={'access-control-allow-origin':'*'};
   // ===== F3 : obstacle en 1 clic =====
   await E(()=>{ localStorage.removeItem('angers_local_obstacles_v1'); communityObstacles=[]; syncBlockedPoints(); });
   await setup(); await E(()=>{ document.body.classList.add('nav-mode'); nav.progress=120; nav.stepIdx=0; userPos={lat:47.47,lon:-0.56+120/(111320*Math.cos(47.47*Math.PI/180))}; });
-  const bb=await E(()=>{ const q=document.getElementById('navObsBtn').getBoundingClientRect(); return {w:Math.round(q.width),h:Math.round(q.height),vis:getComputedStyle(document.getElementById('navObsBtn')).display!=='none',txt:document.getElementById('navObsBtn').textContent,right:q.right,vw:innerWidth}; });
-  ok(bb.vis&&bb.h>=64&&bb.w>=160&&/Obstacle/.test(bb.txt)&&bb.right<=bb.vw,'gros bouton « Obstacle / Trottoir bloqué » visible en navigation (≥ 64 px)',bb);
-  await p.click('#navObsBtn'); await p.waitForTimeout(200);
+  const bb=await E(()=>{ const q=document.getElementById('fabReport').getBoundingClientRect(); return {w:Math.round(q.width),h:Math.round(q.height),vis:getComputedStyle(document.getElementById('fabReport')).display!=='none',txt:document.getElementById('fabReport').textContent,right:q.right,vw:innerWidth}; });
+  ok(bb.vis&&bb.h>=56&&bb.w>=100&&/Signaler/.test(bb.txt)&&bb.right<=bb.vw,'bouton flottant « Signaler » visible en navigation (≥ 56 px)',bb);
+  await p.click('#fabReport'); await p.click('#fabDlg .fab-act >> nth=0'); await p.waitForTimeout(200); await p.waitForTimeout(200);
   const dlg=await E(()=>({open:document.getElementById('obsDlg').open,btn:[...document.querySelectorAll('#obsOpts button')].map(x=>({t:x.textContent.trim(),h:Math.round(x.getBoundingClientRect().height)})),ttl:[...document.querySelectorAll('input[name=obsTtl]')].map(x=>x.parentElement.textContent.trim()+(x.checked?'*':''))}));
   ok(dlg.open&&dlg.btn.length===3&&dlg.btn.every(x=>x.h>=64)&&/Trottoir bloqué \/ Travaux/.test(dlg.btn[0].t)&&/Bateau de trottoir obstrué \/ Marche/.test(dlg.btn[1].t)&&/Ascenseur \/ Rampe hors service/.test(dlg.btn[2].t),'menu : 3 choix rapides, boutons ≥ 64 px',dlg);
   ok(dlg.ttl.join()==='24 h*,7 jours,Permanent','validité : 24 h (défaut) / 7 jours / Permanent',dlg.ttl);
@@ -123,11 +123,11 @@ const H={'access-control-allow-origin':'*'};
   ok(await E(()=>blockedPoints.some(q=>Math.abs(q.lat-JSON.parse(localStorage.getItem('angers_local_obstacles_v1'))[0].lat)<1e-9)),'obstacle ajouté aux points à éviter pour les prochains calculs');
   ok((await E(()=>document.getElementById('obsDlg').open))===false,'menu refermé');
   // permanent + ascenseur : position actuelle
-  await setup(); await E(()=>{ nav.progress=200; userPos={lat:47.47,lon:-0.56+200/(111320*Math.cos(47.47*Math.PI/180))}; }); await p.click('#navObsBtn'); await p.click('#obsTtl label:has-text("Permanent") input'); await p.click('#obsOpts button[data-obs="lift"]'); await p.waitForTimeout(1500);
+  await setup(); await E(()=>{ nav.progress=200; userPos={lat:47.47,lon:-0.56+200/(111320*Math.cos(47.47*Math.PI/180))}; }); await p.click('#fabReport'); await p.click('#fabDlg .fab-act >> nth=0'); await p.waitForTimeout(200); await p.click('#obsTtl label:has-text("Permanent") input'); await p.click('#obsOpts button[data-obs="lift"]'); await p.waitForTimeout(1500);
   const ob2=await E(()=>JSON.parse(localStorage.getItem('angers_local_obstacles_v1')||'[]')); ok(ob2.length===2&&ob2[0].category==='Ascenseur / rampe hors service'&&ob2[0].expires-Date.now()>3000*864e5,'ascenseur hors service : permanent, à la position actuelle',ob2[0]);
   ok((await E(()=>NavPlus.obsTtl()))===3650,'durée choisie mémorisée');
   await E(()=>{ isNavigating=false; nav=null; document.body.classList.remove('nav-mode'); });
-  ok((await E(()=>getComputedStyle(document.getElementById('navObsBtn')).display))==='none','bouton masqué hors navigation');
+  ok((await E(()=>getComputedStyle(document.getElementById('navObsBtn')).display))==='none','ancien bouton remplacé par le bouton flottant (masqué)');
 
   // ===== Export / effacement =====
   await E(()=>{ gid('aboutDlg').showModal(); });

@@ -35,7 +35,7 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
     await p.click('#settingsBtn'); await p.waitForTimeout(300); await audit('panneau Options','#tbMenu'); await p.click('#settingsBtn'); await p.waitForTimeout(200);
     await p.evaluate(()=>{ const a=document.getElementById('pmrProfileAcc'); a.open=true; }); await p.waitForTimeout(200); await audit('accordéon profil PMR','#pmrProfileAcc');
     await p.evaluate(()=>{ document.getElementById('legend').classList.remove('collapsed'); }); await p.waitForTimeout(200); await audit('légende','#legend');
-    await p.evaluate(()=>{ const t=[...document.querySelectorAll('[role=tab],.tab-btn,.tabs button')].find(x=>/Pratiques/.test(x.textContent)); if(t) t.click(); }); await p.waitForTimeout(400); await audit('onglet Pratiques PMR');
+    await p.evaluate(()=>{ const t=[...document.querySelectorAll('[role=tab],.tab-btn,.tabs button')].find(x=>/Mon Espace/.test(x.textContent)); if(t) t.click(); }); await p.waitForTimeout(400); await audit('onglet Pratiques PMR');
     await ctx.close();
   }
   await b.close(); srv.close(); console.log(fails?('ÉCHECS: '+fails):'f72 OK'); process.exit(fails?1:0);

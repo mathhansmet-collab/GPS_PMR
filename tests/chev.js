@@ -9,17 +9,17 @@ const ML=path.resolve('node_modules/maplibre-gl/dist/maplibre-gl.js'), MLCSS=pat
     await p.goto('file://'+HTML); await p.waitForTimeout(2500);
     const q=await p.evaluate(()=>[...document.querySelectorAll('details:not(.maplibregl-ctrl-attrib)')].map((d,id)=>{const s=d.querySelector(':scope > summary'); const a=getComputedStyle(s,'::after'); const r=s.getBoundingClientRect(); return {id,open:d.open,w:a.width,bg:a.backgroundImage.slice(0,12),tr:a.transform,disp:getComputedStyle(s).display,sw:r.width,ov:document.documentElement.scrollWidth>innerWidth};}));
     console.log(name,JSON.stringify(q));
-    console.log('nb details',q.length); const at=await p.evaluate(()=>{const s=document.querySelector('.maplibregl-ctrl-attrib > summary'); if(!s) return {none:true}; const a=getComputedStyle(s,'::after'); return {disp:getComputedStyle(s).display,after:a.content}; }); const oka=at.none||(at.disp!=='flex'&&(at.after==='none'||at.after==='normal')); console.log(oka?'✅':'❌',name,'attribution MapLibre inchangée',JSON.stringify(at)); if(!oka)fails++; const okc=q.length===9&&q.every(x=>x.w!=='auto'&&parseFloat(x.w)>=24&&x.bg.startsWith('url')&&!x.ov); console.log(okc?'✅':'❌',name,'flèches présentes, pas de débordement'); if(!okc)fails++;
+    console.log('nb details',q.length); const at=await p.evaluate(()=>{const s=document.querySelector('.maplibregl-ctrl-attrib > summary'); if(!s) return {none:true}; const a=getComputedStyle(s,'::after'); return {disp:getComputedStyle(s).display,after:a.content}; }); const oka=at.none||(at.disp!=='flex'&&(at.after==='none'||at.after==='normal')); console.log(oka?'✅':'❌',name,'attribution MapLibre inchangée',JSON.stringify(at)); if(!oka)fails++; const okc=q.length===11&&q.every(x=>x.w!=='auto'&&parseFloat(x.w)>=24&&x.bg.startsWith('url')&&!x.ov); console.log(okc?'✅':'❌',name,'flèches présentes, pas de débordement'); if(!okc)fails++;
     // plier / déplier
     const tr0=await p.evaluate(()=>getComputedStyle(document.querySelector('#battCard > summary'),'::after').transform);
-    await p.evaluate(()=>document.getElementById('battCard').scrollIntoView({block:'center'}));
+    await p.evaluate(()=>{ switchTab('directory'); document.getElementById('battCard').scrollIntoView({block:'center'}); });
     await p.click('#battCard > summary'); await p.waitForTimeout(400);
     const st=await p.evaluate(()=>({open:document.getElementById('battCard').open,tr:getComputedStyle(document.querySelector('#battCard > summary'),'::after').transform}));
     const okt=st.open&&st.tr!==tr0; console.log(okt?'✅':'❌',name,'clic : déplié + flèche retournée',tr0,st.tr); if(!okt)fails++;
     await p.screenshot({path:'shot_chev_'+name+'_open.png'});
     await p.click('#battCard > summary'); await p.waitForTimeout(400);
     const cl=await p.evaluate(()=>!document.getElementById('battCard').open); console.log(cl?'✅':'❌',name,'re-clic : replié'); if(!cl)fails++;
-    await p.evaluate(()=>{document.getElementById('tripCard').scrollIntoView({block:'start'});}); await p.waitForTimeout(200);
+    await p.evaluate(()=>{ switchTab('map'); document.getElementById('tripCard').scrollIntoView({block:'start'});}); await p.waitForTimeout(200);
     await p.screenshot({path:'shot_chev_'+name+'.png'});
     await ctx.close();
   }
