@@ -115,7 +115,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
  await ctx.addInitScript(initScript); const p=await ctx.newPage(); await mock(p,[]); await p.goto('file://'+HTML); await p.waitForTimeout(2200);
  await p.evaluate(()=>{document.getElementById('battCard').open=true;}); await p.waitForTimeout(300);
  await p.locator('#battCard').scrollIntoViewIfNeeded(); await p.locator('#battCard').screenshot({path:'shot_battcard.png'});
- await p.evaluate(()=>{[...document.querySelectorAll('.tabs button')].find(b=>/Pratiques/.test(b.textContent)).click();}); await p.waitForTimeout(500);
+ await p.evaluate(()=>{[...document.querySelectorAll('.tabs button')].find(b=>/Mon Espace/.test(b.textContent)).click();}); await p.waitForTimeout(500);
  await p.evaluate(()=>document.getElementById('dirBuildingsCard').scrollIntoView()); await p.waitForTimeout(300);
  await p.locator('.sidebar').screenshot({path:'shot_dircards.png'});
  await browser.close();

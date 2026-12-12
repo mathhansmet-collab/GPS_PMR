@@ -1923,12 +1923,12 @@
       <p><b>GPS PMR — France</b> est un outil d'aide à l'orientation. Il peut comporter des erreurs : les données d'accessibilité sont incomplètes et la prudence de l'utilisateur reste prioritaire. Ce n'est pas un dispositif de sécurité ou d'urgence.</p>
       <p><b>Éditeur</b> : [À compléter : nom / pseudo]. <b>Contact</b> : [À compléter : e-mail]. <b>Hébergement</b> : GitHub Pages (GitHub Inc.).</p>
       <p><b>Position</b> : utilisée sur votre appareil pour guider ; elle n'est envoyée qu'aux services de calcul d'itinéraire (Valhalla/OSM) sous forme de coordonnées de départ, et à Open-Meteo / IGN pour la météo et l'altitude (coordonnées arrondies). Aucun compte, aucune publicité, aucun traceur.</p>
-      <p><b>Signalements</b> : si le partage est configuré (Supabase), la position et le texte d'un obstacle signalé sont publics et visibles de tous, puis expirent. Sinon ils restent sur votre appareil.</p>
+      <p><b>Signalements et partage communautaire</b> (activé par défaut, désactivable dans Mon Espace › Réglages avancés) : la position et le texte d'un obstacle ou d'un vote signalé sont publics et visibles de tous, puis expirent. Pour afficher les obstacles proches, la position du centre de la carte (arrondie par le serveur de la zone) est envoyée à notre serveur Supabase. Désactivé : tout reste sur votre appareil. Flux temps réel : si un flux de transport refuse l'accès direct, l'appli peut passer par un relais public (corsproxy.io), qui voit l'adresse du flux et votre adresse IP, mais pas votre position.</p>
       <p><b>Alerte SOS / contacts</b> : le message n'est envoyé que sur votre action, via votre application de messagerie.</p>
       <p><b>Stockage local</b> : favoris, réglages, packs hors ligne. Effaçables ci-dessous.</p>
       <p><b>Sources et licences</b> : © contributeurs OpenStreetMap (ODbL) — données d'itinéraires, trottoirs, lieux ; fond de carte © CARTO ; calcul Valhalla ; Accèslibre (Licence Ouverte) ; data.gouv.fr / transport.data.gouv.fr (Licence Ouverte) ; altimétrie IGN ; météo Open-Meteo (CC BY 4.0) ; mairie d'Angers / Irigo (données ouvertes).</p>
     <p><b>Trajets habituels et noms de rues</b> : l'appli retient sur cet appareil (jamais envoyés) vos départs et destinations fréquents pour vous les proposer ; consultez, supprimez ou réinitialisez-les via « Trajets appris ». Pour annoncer le nom d'une rue absent des données de l'itinéraire, l'appli peut interroger l'API Adresse (data.gouv.fr) avec les coordonnées du carrefour concerné ; le résultat est gardé en cache local et cette option se coupe dans « Trajets appris ».</p>
-      <p><b>Repères, dénivelé, obstacles et notes de lieux</b> : les notes personnelles sur un lieu, vos obstacles signalés au bouton « Obstacle » et les repères de carrefour (feux, passages piétons…) restent <b>sur cet appareil</b>. Pour enrichir les annonces et la fiche d'accessibilité, l'appli interroge Overpass (OpenStreetMap) avec les coordonnées des carrefours du trajet et du lieu d'arrivée ; les résultats sont gardés en cache local. Le dénivelé utilise l'altimétrie IGN, Valhalla ou Open-Meteo. Export et effacement ci-dessous.</p>
+      <p><b>Repères, dénivelé, obstacles et notes de lieux</b> : les notes personnelles sur un lieu, vos obstacles signalés au bouton « Obstacle » (sauf partage communautaire actif, voir ci-dessus) et les repères de carrefour (feux, passages piétons…) restent <b>sur cet appareil</b>. Pour enrichir les annonces et la fiche d'accessibilité, l'appli interroge Overpass (OpenStreetMap) avec les coordonnées des carrefours du trajet et du lieu d'arrivée ; les résultats sont gardés en cache local. Le dénivelé utilise l'altimétrie IGN, Valhalla ou Open-Meteo. Export et effacement ci-dessous.</p>
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;"><button onclick="gid('aboutDlg').close();HabitEngine.openManager()">🧠 Trajets appris</button><button onclick="npExport()">📤 Exporter mes données (fichier)</button><button onclick="npEraseNav()">🧹 Effacer notes, repères et obstacles</button><button onclick="pmrEraseLocalData()">🗑️ Effacer mes données locales</button><button onclick="gid('aboutDlg').close()">Fermer</button></div>
   </dialog>
@@ -2308,7 +2308,7 @@
         <label class="row" style="gap:8px; margin:8px 0;"><input type="checkbox" id="pmrLayerChk" checked /> Afficher sur la carte</label>
         <div class="row"><button id="pmrRefreshBtn" class="primary" type="button">🔄 Actualiser les données</button></div>
         <div id="pmrDataStatus" class="sub" style="margin-top:6px;" aria-live="polite"></div>
-        <input id="rtProxyInput" placeholder="Proxy temps réel (optionnel) : https://…/?u={url}" aria-label="Proxy pour les flux temps réel sans CORS" style="margin-top:8px;background:var(--card2);" />
+        <input id="rtProxyInput" placeholder="Proxy temps réel (vide = relais par défaut) : https://…/?u={url}" aria-label="Proxy pour les flux temps réel sans CORS" style="margin-top:8px;background:var(--card2);" />
         <div class="sub">Certains réseaux interdisent la lecture de leurs flux depuis un navigateur : un proxy que vous hébergez permet alors de les afficher.</div>
       </details>      <details class="card" id="packCard">
         <summary class="sub" style="cursor:pointer;font-weight:700;">📴 Hors ligne : télécharger une zone</summary>
@@ -2374,15 +2374,18 @@
       <details class="card" id="spaceAdv">
         <summary class="sub" style="cursor:pointer;font-weight:700;">🛠️ Réglages avancés : configuration &amp; auto-hébergement</summary>
       <details class="card" style="padding:8px 10px;">
-        <summary class="sub" style="cursor:pointer; font-weight:700;">☁️ Partage communautaire (Supabase) & Accèslibre</summary>
+        <summary class="sub" style="cursor:pointer; font-weight:700;">☁️ Configuration avancée / Auto-hébergement (Supabase, proxy, Accèslibre)</summary>
         <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
-          <div id="supabaseStatusText" class="sub">Mode local (renseigne Supabase pour partager avec tous).</div>
+          <div id="supabaseStatusText" class="sub">Partage communautaire actif (serveur par défaut).</div>
+          <label class="sub" style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="sbShareChk" checked onchange="saveCommunitySettings()" /> Partager et recevoir les signalements de la communauté</label>
+          <div class="sub" style="font-size:12px;">Activé : vos signalements (position + texte) sont publics, expirent, et la position du centre de carte est envoyée pour lister les obstacles proches. Désactivé : tout reste sur cet appareil.</div>
           <input id="sbUrlInput" placeholder="URL Supabase (https://xxx.supabase.co)" style="background:var(--card2);" />
           <input id="sbKeyInput" placeholder="Clé publique Supabase (sb_publishable_... ou anon)" style="background:var(--card2);" />
           <div id="acceslibreStatusText" class="sub" style="margin-top:4px;">Synchronisation automatique Accèslibre par commune.</div>
           <input id="acceslibreKeyInput" placeholder="Clé API Accèslibre optionnelle" style="background:var(--card2);" />
           <input id="mlyTokenInput" placeholder="Jeton Mapillary optionnel (aperçu photo des lieux)" aria-label="Jeton Mapillary optionnel" style="background:var(--card2);" />
           <button class="primary" onclick="saveCommunitySettings()">Enregistrer & synchroniser</button>
+          <button onclick="sbResetDefaults()">↩️ Rétablir les réglages par défaut</button>
         </div>
       </details>
       </details>
@@ -2408,9 +2411,17 @@
     const ACCESLIBRE_DATASET_URL =
       "https://www.data.gouv.fr/api/1/datasets/accessibilite-des-etablissements-recevant-du-public-erp-pour-les-personnes-en-situation-de-handicap/";
 
-    // Optionnel : colle ici ton URL et ta clé publique Supabase pour que tous les visiteurs partagent les signalements
-    const DEFAULT_SUPABASE_URL = "";
-    const DEFAULT_SUPABASE_KEY = "";
+    // Partage communautaire ACTIVÉ PAR DÉFAUT : projet Supabase « gps-pmr ». Seule la clé PUBLIQUE (publishable/anon) est intégrée : elle est faite pour être visible,
+    // la sécurité repose sur les règles RLS de supabase/schema.sql. Ne mettez JAMAIS ici une clé « secret » ou « service_role ».
+    // Surcharge possible par appareil : Mon Espace › Réglages avancés › « Configuration avancée / Auto-hébergement ».
+    const SUPABASE_URL = "https://mhlklrhekeewclpbmski.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_oVRTmpdTyUGgLEg48Z_kVw_0mz8gjWZ";
+    // Relais CORS par défaut pour les flux temps réel (GTFS-RT) qui n'autorisent pas l'accès direct depuis un navigateur. Modèle « https://…{url} ».
+    // Utilisé uniquement en SECOURS (après échec de l'accès direct), avec limitation de débit ; vide = aucun relais. Surcharge : champ « Proxy temps réel ».
+    const CORS_PROXY_URL = "https://corsproxy.io/?url={url}";
+    const DEFAULT_SUPABASE_URL = SUPABASE_URL;
+    const DEFAULT_SUPABASE_KEY = SUPABASE_ANON_KEY;
+    function sbShareOff() { try { return localStorage.getItem("sb_off") === "1"; } catch { return false; } }
 
     // Fond de carte clair et épuré (CARTO Positron, version vectorielle : mêmes rues grises/blanches, sans clé API, hors ligne compatible)
     const MAP_CLEAR_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
@@ -4079,7 +4090,7 @@
       if (VIEWER_CFG) return VIEWER_CFG;
       const url = (localStorage.getItem("sb_url") || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, "");
       const key = (localStorage.getItem("sb_key") || DEFAULT_SUPABASE_KEY).replace(/\s+/g, "");
-      return { url, key, enabled: url.startsWith("https://") && key.length > 10 };
+      return { url, key, enabled: !sbShareOff() && url.startsWith("https://") && key.length > 10 };
     }
 
     function supabaseHeaders(key) {
@@ -4089,8 +4100,13 @@
     }
 
     function saveCommunitySettings() {
-      localStorage.setItem("sb_url", (document.getElementById("sbUrlInput").value || "").trim());
-      localStorage.setItem("sb_key", (document.getElementById("sbKeyInput").value || "").replace(/\s+/g, ""));
+      // Valeurs identiques au défaut intégré → on ne stocke rien (une mise à jour du défaut s'applique alors à tous)
+      const u = (document.getElementById("sbUrlInput").value || "").trim().replace(/\/+$/, ""), k = (document.getElementById("sbKeyInput").value || "").replace(/\s+/g, "");
+      try {
+        if ((!u && !k) || (u === SUPABASE_URL && k === SUPABASE_ANON_KEY)) { localStorage.removeItem("sb_url"); localStorage.removeItem("sb_key"); }
+        else { localStorage.setItem("sb_url", u); localStorage.setItem("sb_key", k); }
+        const sw = document.getElementById("sbShareChk"); if (sw) { if (sw.checked) localStorage.removeItem("sb_off"); else localStorage.setItem("sb_off", "1"); }
+      } catch {}
       localStorage.setItem("acceslibre_key", (document.getElementById("acceslibreKeyInput").value || "").trim());
       try { localStorage.setItem("mapillary_token", ((document.getElementById("mlyTokenInput") || {}).value || "").trim()); mlyCache.clear(); } catch {}
       refreshCurrentZone(true);
@@ -4108,13 +4124,13 @@
       const sbStatus = document.getElementById("supabaseStatusText");
 
       if (!sb.enabled) {
-        sbStatus.textContent = "Mode local (ajoute URL + Clé Supabase pour partager avec tous).";
+        sbStatus.textContent = sbShareOff() ? "Partage communautaire désactivé sur cet appareil : signalements gardés en local." : "Mode local (ajoute URL + Clé Supabase pour partager avec tous).";
         communityObstacles = localObs;
         syncBlockedPoints();
         return;
       }
 
-      sbStatus.textContent = "✅ Connecté à Supabase (partage temps réel France entière).";
+      sbStatus.textContent = (localStorage.getItem("sb_url") ? "✅ Connecté à votre Supabase (configuration personnalisée)." : "✅ Partage communautaire actif (serveur par défaut, France entière).");
 
       await Promise.allSettled([
         fetchWithTimeout(`${sb.url}/rest/v1/rpc/nearby_active_obstacles`, {
@@ -6415,8 +6431,14 @@
       }
     }
 
+    function sbResetDefaults() {
+      try { localStorage.removeItem("sb_url"); localStorage.removeItem("sb_key"); localStorage.removeItem("sb_off"); localStorage.removeItem("gps_pmr_rt_proxy"); } catch {}
+      initSettingsInputsOnce(); const px = document.getElementById("rtProxyInput"); if (px) px.value = "";
+      refreshCurrentZone(true); setStatus("↩️ Réglages par défaut rétablis (partage communautaire activé).", "ok");
+    }
     // Champs Supabase / Accèslibre remplis une seule fois (et non à chaque déplacement : cela écrasait la saisie en cours)
     function initSettingsInputsOnce() {
+      try { const sw = document.getElementById("sbShareChk"); if (sw) sw.checked = !sbShareOff(); } catch {}
       document.getElementById("sbUrlInput").value = localStorage.getItem("sb_url") || DEFAULT_SUPABASE_URL;
       try { const mt = document.getElementById("mlyTokenInput"); if (mt) mt.value = localStorage.getItem("mapillary_token") || ""; } catch {}
       document.getElementById("sbKeyInput").value = localStorage.getItem("sb_key") || DEFAULT_SUPABASE_KEY;
@@ -9769,7 +9791,7 @@
     const PAN_KEY = "gps_pmr_pan_v2";
     let panIndex = null, panLoading = null, panRetryAt = 0;
     // Réglages du temps réel (regroupés ici). rtRelay : modèle d'URL d'un relais CORS « https://…{url} » que VOUS hébergez (vide = désactivé).
-    // Aucun relais public tiers n'est codé en dur : il verrait tous vos déplacements.
+    // Relais par défaut (CORS_PROXY_URL) : secours uniquement, limité en débit.
     const CONFIG = {
       irigo: { url: "https://data.angers.fr/api/explore/v2.1/catalog/datasets/bus-tram-position-tr/records", pageSize: 100, maxPages: 4, timeoutMs: 6000 },
       rtRelay: "", rtRelayTimeoutMs: 4000, rtPollMs: 15000,
@@ -9896,12 +9918,36 @@
       if (clear && map.getSource("rt-vehicles")) map.getSource("rt-vehicles").setData(rtGeo([]));
     }
     // Beaucoup de flux GTFS-RT n'autorisent pas CORS : si l'accès direct échoue et qu'un proxy est configuré (modèle contenant {url}), on réessaie par lui
+    // Secours propre : accès direct → relais (réglage utilisateur, sinon CORS_PROXY_URL) ; le relais est limité (≥ 45 s entre deux appels par flux) et mis en pause
+    // 10 min après un échec ou un refus (429/403/5xx). Sans réponse, l'appelant retombe sur « horaires théoriques » (aucune erreur bloquante).
+    const RT_PROXY = { pausedUntil: 0, last: new Map(), directFail: new Map() };
     async function rtFetch(url, opts, ms) {
-      try { return await fetchWithTimeout(url, opts, ms); }
-      catch (e) {
-        let proxy = CONFIG.rtRelay || ""; try { proxy = (localStorage.getItem("gps_pmr_rt_proxy") || proxy).trim(); } catch {}
-        if (!proxy || !/^https:\/\/.+\{url\}/.test(proxy) || (e && e.name === "AbortError" && opts && opts.signal && opts.signal.aborted)) throw e;
-        return await fetchWithTimeout(proxy.replace("{url}", encodeURIComponent(url)), opts, Math.min(ms, CONFIG.rtRelayTimeoutMs));
+      const t0 = Date.now(), df = RT_PROXY.directFail.get(url) || 0;
+      // flux déjà connu comme non-CORS : on évite d'abord l'aller-retour direct perdu (nouvel essai direct toutes les 10 min)
+      if (!(df && t0 - df < 600000 && rtProxyUrl())) {
+        try { const r = await fetchWithTimeout(url, opts, ms); RT_PROXY.directFail.delete(url); return r; }
+        catch (e) {
+          if (e && e.name === "AbortError" && opts && opts.signal && opts.signal.aborted) throw e;
+          RT_PROXY.directFail.set(url, Date.now()); return rtViaProxy(url, opts, ms, e);
+        }
+      }
+      return rtViaProxy(url, opts, ms, new Error("direct-skip"));
+    }
+    function rtProxyUrl() {
+      let proxy = CONFIG.rtRelay || CORS_PROXY_URL || ""; try { proxy = (localStorage.getItem("gps_pmr_rt_proxy") || proxy).trim(); } catch {}
+      return /^https:\/\/.+\{url\}/.test(proxy) ? proxy : "";
+    }
+    async function rtViaProxy(url, opts, ms, err) {
+      const proxy = rtProxyUrl(), now = Date.now();
+      if (!proxy || now < RT_PROXY.pausedUntil || now - (RT_PROXY.last.get(url) || 0) < 45000) throw err;
+      RT_PROXY.last.set(url, now);
+      try {
+        const r = await fetchWithTimeout(proxy.replace("{url}", encodeURIComponent(url)), opts, Math.min(ms, CONFIG.rtRelayTimeoutMs));
+        if (!r.ok) { if (r.status === 429 || r.status === 403 || r.status >= 500) RT_PROXY.pausedUntil = now + 600000; throw err; }
+        return r;
+      } catch (e2) {
+        if (e2 && e2.name === "AbortError" && opts && opts.signal && opts.signal.aborted) throw e2;
+        RT_PROXY.pausedUntil = Math.max(RT_PROXY.pausedUntil, now + 120000); throw err;
       }
     }
     async function rtLoadAlerts(net, signal) {
@@ -9934,7 +9980,7 @@
         if (!net.irigo && (!RT.alertAt || Date.now() - RT.alertAt > 60000)) { RT.alertAt = Date.now(); rtLoadAlerts(net, ctrl.signal); }      // alertes ascenseur du réseau : 1 fois par minute
         if (ensureRtLayer()) map.getSource("rt-vehicles").setData(rtGeo(list));
         rtInfo(list.length ? `🔴 Temps réel : ${net.t} • ${list.length} véhicule${list.length > 1 ? "s" : ""} (mise à jour ${hhmm(RT.ts)})${RT.lifts && RT.lifts.length ? " • ⚠️ " + RT.lifts.length + " alerte(s) ascenseur : " + RT.lifts.join(" ; ") : ""}` : `🔴 ${net.t} : aucun véhicule en circulation signalé pour l'instant.`);
-        next(CONFIG.rtPollMs * (psOn ? 4 : 1));
+        next(Math.max(CONFIG.rtPollMs * (psOn ? 4 : 1), (net.v && RT_PROXY.directFail.has(net.v) && rtProxyUrl()) ? 50000 : 0));      // via relais : ≥ 50 s (limite du relais)
       } catch (e) {
         if (RT.net !== net || (e && e.name === "AbortError" && ctrl.signal.aborted)) return;
         RT.fails++;
