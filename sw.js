@@ -11,7 +11,7 @@
 // Les requêtes POST (Overpass, Valhalla, Supabase écriture) ne passent jamais par le cache ; l'application mémorise
 // elle-même lieux et dernier itinéraire (IndexedDB / localStorage).
 
-const APP_CACHE  = "gps-pmr-app-v39";
+const APP_CACHE  = "gps-pmr-app-v40";   // [Maintenance 2026-12-13] v40 : pages annexes servies correctement, écritures du cache protégées
 const TILE_CACHE = "gps-pmr-tiles-v1";
 const DATA_CACHE = "gps-pmr-data-v1";
 const MAX_TILES = 3000;   // = plafond du téléchargement de zone (sinon les premières tuiles d'un pack seraient effacées)
@@ -79,6 +79,10 @@ self.addEventListener("message", e => {
   }
 });
 
+// [Maintenance 2026-12-13] Écriture en cache protégée : quota plein (fréquent sur iOS) ou réponse déjà lue
+// ne doit jamais faire échouer la réponse réseau ni laisser une promesse rejetée sans gestion dans le service worker.
+const safePut = (cache, key, res) => cache.put(key, res).then(() => true, () => false);
+
 const _trimAt = {};
 async function trim(name, max) {
   // Lister 3000 clés à chaque tuile mise en cache coûtait cher : on ne vérifie qu'une fois toutes les 20 s par cache
@@ -94,7 +98,7 @@ async function networkFirst(req, cacheName, ms, fallbackKeys = []) {
   const cache = await caches.open(cacheName);
   // Navigation avec paramètres (ex. index.html?raccourci=lieux) : la copie hors-ligne est cherchée sans la partie « ? »
   const MATCH = req.mode === "navigate" ? { ignoreSearch: true } : undefined;
-  const net = fetch(req).then(res => { if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone()).then(() => cacheName === DATA_CACHE && trim(DATA_CACHE, MAX_DATA)); return res; });
+  const net = fetch(req).then(res => { if (res && (res.ok || res.type === "opaque")) safePut(cache, req, res.clone()).then(ok => ok && cacheName === DATA_CACHE && trim(DATA_CACHE, MAX_DATA)).catch(() => {}); return res; });   // [Maintenance 2026-12-13] safePut
   const timer = new Promise(r => setTimeout(() => r(null), ms));
   try {
     const first = await Promise.race([net.catch(() => null), timer]);
@@ -122,7 +126,7 @@ self.addEventListener("fetch", event => {
       const cache = await caches.open(APP_CACHE);
       const hit = await cache.match(req, { ignoreSearch: true });
       if (hit) return hit;
-      try { const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res; } catch { return Response.error(); }
+      try { const res = await fetch(req); if (res.ok) safePut(cache, req, res.clone()); return res; } catch { return Response.error(); }   // [Maintenance 2026-12-13] safePut
     })());
     return;
   }
@@ -134,18 +138,22 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await caches.open(APP_CACHE);
       const nav = req.mode === "navigate";
-      const hit = (await cache.match(req, nav ? { ignoreSearch: true } : undefined)) || (nav ? (await cache.match("index.html")) || (await cache.match("./")) : null);
+      // [Maintenance 2026-12-13] Le repli sur index.html n'est plus utilisé que pour la page de l'application elle-même :
+      // avant, une page annexe pas encore en cache (ex. generateur-icones.html) affichait l'application au lieu de la page demandée.
+      const appPage = /\/(index\.html)?$/.test(url.pathname);
+      const navFallback = async () => (await cache.match("index.html")) || (await cache.match("./"));
+      const hit = (await cache.match(req, nav ? { ignoreSearch: true } : undefined)) || (nav && appPage ? await navFallback() : null);
       const key = nav ? new Request(url.origin + url.pathname) : req;                        // une seule copie par page, quels que soient les paramètres
       const refresh = fetch(req).then(async res => {
         if (res && res.ok) {
-          const copy = res.clone(); await cache.put(key, copy);
+          const copy = res.clone(); await safePut(cache, key, copy);   // [Maintenance 2026-12-13] quota plein : la page s'affiche quand même
           // Page plus récente que celle servie : on prévient l'application (bandeau « rechargez »)
           if (nav && hit) { const a = hit.headers.get("etag") || hit.headers.get("content-length"), b = res.headers.get("etag") || res.headers.get("content-length"); if (a && b && a !== b) { const ws = await self.clients.matchAll({ type: "window" }); ws.forEach(c => { try { c.postMessage({ type: "APP_UPDATE_READY" }); } catch {} }); } }
         }
         return res;
       });
       if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
-      try { return await refresh; } catch { return Response.error(); }
+      try { return await refresh; } catch { return (nav && (await navFallback())) || Response.error(); }   // [Maintenance 2026-12-13] hors ligne : application en secours
     })());
     return;
   }
@@ -157,7 +165,7 @@ self.addEventListener("fetch", event => {
       // (Avant : réseau d'abord, jusqu'à 3,5 s d'attente par fichier sur une connexion lente.)
       try {
         const cache = await caches.open(APP_CACHE), hit = await cache.match(req);
-        const refresh = fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; });
+        const refresh = fetch(req).then(res => { if (res && res.ok) safePut(cache, req, res.clone()); return res; });   // [Maintenance 2026-12-13] safePut
         if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
         return await refresh;
       } catch { return Response.error(); }
@@ -170,7 +178,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await caches.open(TILE_CACHE);
       const hit = await cache.match(req);
-      const refresh = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()).then(() => trim(TILE_CACHE, MAX_TILES)); return res; });
+      const refresh = fetch(req).then(res => { if (res.ok) safePut(cache, req, res.clone()).then(ok => ok && trim(TILE_CACHE, MAX_TILES)).catch(() => {}); return res; });   // [Maintenance 2026-12-13] safePut
       if (hit) { refresh.catch(() => {}); return hit; }       // Stale-While-Revalidate : tuile en cache tout de suite, mise à jour en arrière-plan
       try { return await refresh; } catch { return Response.error(); }
     })());
@@ -198,7 +206,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await caches.open(APP_CACHE);
       const hit = await cache.match(req, { ignoreVary: true });
-      const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
+      const net = fetch(req).then(res => { if (res.ok) safePut(cache, req, res.clone()); return res; }).catch(() => null);   // [Maintenance 2026-12-13] safePut
       return hit || (await net) || Response.error();
     })());
   }
