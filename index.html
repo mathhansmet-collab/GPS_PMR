@@ -32,11 +32,11 @@
   <link rel="dns-prefetch" href="https://transport.data.gouv.fr" />
   <link rel="preload" as="fetch" href="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" crossorigin />
   <!-- MapLibre embarqué (vendor/maplibre/, copié par prepare-web.mjs) : la carte démarre sans réseau. CDN seulement en dernier recours. -->
-  <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css'" />
+  <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css'" />
   <!-- Three.js (avatar 3D) : chargé à la demande par Navigation3DAvatar (vendor/three/, puis CDN) — plus au démarrage -->
   <script src="vendor/maplibre/maplibre-gl.js"></script>
-  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>');</script>
-  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>');</script>
+  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"><\/script>');</script>
+  <script>if (typeof maplibregl === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"><\/script>');</script>
   <style>
     :root {
       --bg: rgba(255, 255, 255, 0.92);
@@ -14434,7 +14434,14 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
       return { level: ice ? "bad" : "warn", text: "Risque de glissade : " + (ice ? "verglas possible sur " : "sol mouillé sur ") + worst.label + ", pente ≈ " + Math.round(worst.grade) + " %",
         why: hits.length > 1 ? hits.length + " passages concernés sur ce trajet" : "1 passage concerné sur ce trajet", hits };
     }
+    const slipMemo = { key: "", out: [] };
     function slipSurfaceHits(route) {
+      // mémo : le calcul parcourt tout le magasin de données ; on ne le refait que si le tracé, les données ou la pente ont changé
+      const key = route && route.coords ? route.coords.length + ":" + route.coords[0].join() + ":" + (typeof PmrDataUpdater !== "undefined" ? PmrDataUpdater.store.size : 0) + ":" + (lastSlope && lastSlope.zs ? lastSlope.zs.length + "/" + Math.round(lastSlope.zs.reduce((a, b) => a + b, 0)) : 0) : "";
+      if (key && slipMemo.key === key) return slipMemo.out;
+      const out = slipSurfaceHitsRaw(route); slipMemo.key = key; slipMemo.out = out; return out;
+    }
+    function slipSurfaceHitsRaw(route) {
       const out = []; try {
         if (!route || !route.coords || route.coords.length < 2 || typeof PmrDataUpdater === "undefined") return out;
         const geo = makeRouteGeo(route.coords);
