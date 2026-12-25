@@ -12288,7 +12288,8 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
         }
       },
       applyTheme() {
-        if (!map.getLayer("pmr-ways-layer")) return;
+        let has = false; try { has = !!map.getLayer("pmr-ways-layer"); } catch {}   // style momentanément nul (perte/restauration du contexte WebGL) : on ignore
+        if (!has) return;
         const p = this.palette(), k = this.scale();
         map.setPaintProperty("pmr-ways-layer", "line-color", this.colorExpr(p));
         map.setPaintProperty("pmr-ways-layer", "line-width", ["interpolate", ["linear"], ["zoom"], 13, 2 * k, 19, 7 * k]);
@@ -13042,6 +13043,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
             S.onRestored = () => { S.lost = false; setTimeout(() => { removeLayer(); sync(); }, 250); };   // layer reconstruit sur le nouveau contexte
             cv.addEventListener("webglcontextlost", S.onLost); cv.addEventListener("webglcontextrestored", S.onRestored);
             setModel(S.mode);
+            document.body.classList.add("av3d-on");   // (ré)ajout du layer, y compris après une perte de contexte : l'avatar 3D reprend la place de la flèche
           },
           render(gl, matrix) {
             if (!S.renderer || !S.model || S.lost) return;
@@ -13068,6 +13070,8 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
             if (busy && document.visibilityState === "visible") S.map.triggerRepaint();   // 60 FPS uniquement tant que l'avatar bouge ou tourne ; au repos : aucun rendu
           },
           onRemove() {
+            // MapLibre retire lui-même les couches personnalisées quand le contexte WebGL est perdu : on rend alors la flèche 2.5D (sinon elle resterait masquée)
+            try { const g = S.map && S.map.painter && S.map.painter.context && S.map.painter.context.gl; if (g && g.isContextLost && g.isContextLost()) document.body.classList.remove("av3d-on"); } catch {}
             try { const cv = S.map && S.map.getCanvas(); if (cv) { cv.removeEventListener("webglcontextlost", S.onLost); cv.removeEventListener("webglcontextrestored", S.onRestored); } } catch {}
             try { disposeModel(S.model); } catch {} S.model = null;
             try { disposeShared(); } catch {}

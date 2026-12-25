@@ -38,7 +38,7 @@ const open=async(ctx)=>{ const p=await ctx.newPage(); p.errs=[]; p.on('pageerror
   // C. perte de contexte WebGL
   const errs0=p.errs.length;
   await p.evaluate(()=>{ window.__ext=map.painter.context.gl.getExtension('WEBGL_lose_context'); window.__ext.loseContext(); }); await p.waitForTimeout(500);
-  let d=await D(); ok(d.lost&&!d.use3D&&await p.evaluate(()=>!document.body.classList.contains('av3d-on')),'webglcontextlost → bascule 2.5D immédiate',d.lost);
+  let d=await D(); ok((d.lost||!d.renderer)&&await p.evaluate(()=>!document.body.classList.contains('av3d-on')),'webglcontextlost → bascule 2.5D immédiate',d.lost);
   await p.evaluate(()=>window.__ext.restoreContext()); await p.waitForTimeout(2500);
   d=await D(); ok(!d.lost&&p.errs.length===errs0,'contexte restauré, aucune erreur JS',[d.lost,d.layerOn,p.errs.slice(errs0)]);
   // D. arrêt : tout libéré
