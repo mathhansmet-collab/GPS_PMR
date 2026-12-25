@@ -377,6 +377,9 @@
       100% { transform: scale(1.35); opacity: 0; }
     }
 
+    .dest-flag { width: 46px; height: 54px; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+    .dest-flag svg { display: block; }
+    #rfBtn[hidden] { display: none; }
     .route-pin {
       width: 26px; height: 26px; border-radius: 50%;
       color: #fff; font-weight: 800; font-size: 12px;
@@ -1770,8 +1773,6 @@
       <button class="chip active" data-layer="restaurant" onclick="toggleMapLayer('restaurant', this)">🍽️ Restos</button>
       <button class="chip active" data-layer="bar" onclick="toggleMapLayer('bar', this)">🍻 Bars</button>
       <button class="chip active" data-layer="venue" onclick="toggleMapLayer('venue', this)">🎭 Spectacles</button>
-      <button class="chip active" data-layer="pharmacy" onclick="toggleMapLayer('pharmacy', this)">💊 Pharmacies</button>
-      <button class="chip active" data-layer="medical" onclick="toggleMapLayer('medical', this)">🩺 Médecins</button>
       <button class="chip active" data-layer="market" onclick="toggleMapLayer('market', this)">🛒 Supermarchés</button>
       <button class="chip active" data-layer="admin" onclick="toggleMapLayer('admin', this)">🏛️ Admin</button>
       <button class="chip active" data-layer="works" onclick="toggleMapLayer('works', this)">🚧 Travaux</button>
@@ -1791,8 +1792,6 @@
     <span><i class="dot" style="background:#0e7490;"></i>Toilettes PMR</span>
     <span><i class="dot" style="background:#a16207;border:2px solid #fff;"></i>Banc (si activé)</span>
     <span><i class="dot" style="background:#6d28d9;border:2px solid #fff;"></i>Abri (si activé)</span>
-    <span><i class="dot" style="background:#047857;"></i>Pharmacie</span>
-    <span><i class="dot" style="background:#be123c;"></i>Médecin / Santé</span>
     <span><i class="dot" style="background:#b45309;"></i>Supermarché</span>
     <span><i class="dot" style="background:#1d4ed8;"></i>Administration</span>
     <span><i class="dot" style="background:#c2410c;"></i>Restaurant</span>
@@ -1989,7 +1988,6 @@
         <h2 class="w-h">Lieux PMR proches</h2>
         <button class="w-btn" type="button" onclick="watchGoNearest('toilet')">🚻 Toilettes PMR</button>
         <button class="w-btn" type="button" onclick="watchGoNearest('parking')">🅿 Place PMR</button>
-        <button class="w-btn" type="button" onclick="watchGoNearest('pharmacy')">💊 Pharmacie</button>
         <div id="wNearMsg" class="w-msg" role="status" aria-live="polite"></div>
       </section>
       <section class="w-card" id="wCard3" aria-label="État du fauteuil et signalement">
@@ -2088,11 +2086,9 @@
       <details class="card" id="tripCard">
         <summary class="sub" style="cursor:pointer;font-weight:700;">🧭 Trajets : plusieurs étapes <span id="tripCount" class="badge b-gov" style="display:none;"></span></summary>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-          <div class="sub">Ex. pharmacie, puis supermarché, puis retour. L'appli vérifie que chaque lieu est <b>ouvert à l'heure où vous y arrivez</b>.</div>
+          <div class="sub">Ex. supermarché, puis mairie, puis retour. L'appli vérifie que chaque lieu est <b>ouvert à l'heure où vous y arrivez</b>.</div>
           <div class="chip-wrap">
-            <button class="chip" onclick="tripQuickAdd('pharmacy')">💊 Pharmacie</button>
             <button class="chip" onclick="tripQuickAdd('market')">🛒 Supermarché / commerce</button>
-            <button class="chip" onclick="tripQuickAdd('medical')">🩺 Médecin</button>
             <button class="chip" onclick="tripAddDest()">➕ Destination saisie</button>
           </div>
           <div id="tripList"></div>
@@ -2213,7 +2209,7 @@
         <button id="entBtn" type="button" class="ent-btn" onclick="entOpen()" hidden>📍 Vraie entrée PMR de ce lieu</button>
         <div id="destA11y" aria-live="polite"></div>
         <div id="rainAdvice" style="display:none;" aria-live="polite"></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;"><button onclick="quickShare()" aria-label="Partager mon trajet à un proche en un geste">📡 Partager mon trajet</button></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;"><button onclick="quickShare()" aria-label="Partager mon trajet à un proche en un geste">📡 Partager mon trajet</button><button id="rfBtn" type="button" hidden aria-pressed="true" onclick="rfToggle()">🗺️ Autres lieux : masqués</button></div>
         <div id="routeAlts" class="alts" role="radiogroup" aria-label="Choix de l'itinéraire" style="display:none;"></div>
         <div id="altCompare" class="alt-compare" role="status" aria-live="polite" hidden></div>
         <div id="routeToiletsBar" style="margin-bottom:8px;"></div><div id="routeComfortBar" class="sub" role="status" aria-live="polite" style="margin-bottom:8px;"></div>
@@ -2361,8 +2357,6 @@
           <button class="chip" onclick="setDirCategory('restaurant', this)">🍽️ Restos</button>
           <button class="chip" onclick="setDirCategory('bar', this)">🍻 Bars adaptés</button>
           <button class="chip" onclick="setDirCategory('venue', this)">🎭 Salles adaptées</button>
-          <button class="chip" onclick="setDirCategory('pharmacy', this)">💊 Pharmacies</button>
-          <button class="chip" onclick="setDirCategory('medical', this)">🩺 Médecins</button>
           <button class="chip" onclick="setDirCategory('market', this)">🛒 Supermarchés</button>
           <button class="chip" onclick="setDirCategory('admin', this)">🏛️ Administrations</button>
         </div>
@@ -2592,7 +2586,7 @@
 
     let visibleLayers = {
       parking: true, toilet: true, restaurant: true, bar: true, venue: true,
-      pharmacy: true, medical: true, market: true, admin: true,
+      pharmacy: false, medical: false, market: true, admin: true,
       works: true, bus: true, tram: true, rt: true, mmnet: true
     };
     let dirCategory = "all";
@@ -3813,7 +3807,57 @@
       const parts = []; if (COMFORT.on.bench) parts.push(cnt.bench ? `🪑 ${cnt.bench} banc${cnt.bench > 1 ? "s" : ""}` : "🪑 aucun banc recensé"); if (COMFORT.on.shelter) parts.push(cnt.shelter ? `☂️ ${cnt.shelter} abri${cnt.shelter > 1 ? "s" : ""}` : "☂️ aucun abri recensé");
       bar.innerHTML = `<span class="badge ${cnt.bench + cnt.shelter ? "b-yes" : "b-unk"}">${escapeHTML(parts.join(" · "))} à moins de 40 m du tracé</span>`;
     }
-    { const _f = findToiletsAlongRoute; findToiletsAlongRoute = function (c) { try { _f(c); } finally { try { comfortAlongRoute(c); } catch {} } }; }
+    { const _f = findToiletsAlongRoute; findToiletsAlongRoute = function (c) { try { _f(c); } finally { try { comfortAlongRoute(c); } catch {} try { rfCompute(c); } catch {} } }; }
+
+    // ---------- Vue « trajet seul » : tout le tracé + places PMR + toilettes PMR proches du tracé, rien d'autre ----------
+    const RF = { on: true, route: false, ids: new Set(), sig: "0" };
+    function rfActive() { return RF.on && RF.route; }
+    function rfSig() { return rfActive() ? RF.sig : "off"; }
+    function rfKeep(p) { return !rfActive() || ((p.cat === "parking" || p.cat === "toilet") && RF.ids.has(p.id)); }
+    function rfDistToRoute(p, pts, cosLat) {                                   // distance (m) d'un lieu au tracé (projection locale, segments)
+      let best = Infinity; const px = p.lon * cosLat, py = p.lat;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const ax = pts[i][0] * cosLat, ay = pts[i][1], bx = pts[i + 1][0] * cosLat, by = pts[i + 1][1];
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+        const ex = px - (ax + t * dx), ey = py - (ay + t * dy), d2 = ex * ex + ey * ey;
+        if (d2 < best) best = d2;
+      }
+      return Math.sqrt(best) * 111320;
+    }
+    function rfCompute(coords) {
+      if (!coords || coords.length < 2) { RF.route = false; rfRefresh(); return; }
+      let minLa = 90, maxLa = -90, minLo = 180, maxLo = -180;
+      for (const c of coords) { if (c[1] < minLa) minLa = c[1]; if (c[1] > maxLa) maxLa = c[1]; if (c[0] < minLo) minLo = c[0]; if (c[0] > maxLo) maxLo = c[0]; }
+      const m = 0.0020, cos = Math.cos(((minLa + maxLa) / 2) * Math.PI / 180);
+      const ids = new Set();
+      for (const p of allPlaces) {
+        if ((p.cat !== "parking" && p.cat !== "toilet") || !isFinite(p.lat) || !isFinite(p.lon)) continue;
+        if (p.lat < minLa - m || p.lat > maxLa + m || p.lon < minLo - m / cos || p.lon > maxLo + m / cos) continue;
+        if (rfDistToRoute(p, coords, cos) <= 120) ids.add(p.id);
+      }
+      RF.ids = ids; RF.route = true; RF.sig = "r" + ids.size + ":" + coords.length + ":" + Math.round(coords[0][0] * 1e5) + ":" + Math.round(coords[coords.length - 1][1] * 1e5);
+      rfRefresh();
+    }
+    const RF_LAYERS = [["tram-lines", "tram"], ["tram-stops-layer", "tram"], ["tram-stops-icons", "tram"], ["bus-lines-layer", "bus"], ["bus-stops-layer", "bus"], ["bus-stops-icons", "bus"], ["rt-vehicles-layer", "rt"], ["works-layer", "works"], ["comfort-poi-layer", null]];
+    function rfLayers() {
+      try {
+        const hide = rfActive();
+        for (const [id, key] of RF_LAYERS) {
+          if (!map.getLayer(id)) continue;
+          const want = hide ? "none" : (key && !visibleLayers[key] ? "none" : "visible");
+          if (map.getLayoutProperty(id, "visibility") !== want) map.setLayoutProperty(id, "visibility", want);
+        }
+      } catch {}
+    }
+    function rfRefresh() {
+      document.body.classList.toggle("rf-on", rfActive());
+      const b = document.getElementById("rfBtn");
+      if (b) { b.hidden = !RF.route; b.setAttribute("aria-pressed", RF.on ? "true" : "false"); b.textContent = RF.on ? "🗺️ Autres lieux : masqués" : "🗺️ Autres lieux : affichés"; }
+      rfLayers(); try { renderMapSourcesAndLayers(); } catch {}
+    }
+    function rfToggle() { RF.on = !RF.on; rfRefresh(); setStatus(RF.on ? "🗺️ Seuls le trajet, les places PMR et les toilettes PMR du trajet sont affichés." : "🗺️ Tous les lieux sont de nouveau affichés.", "info"); }
+    map.on("idle", rfLayers);
     { let t = 0; map.on("moveend", () => { clearTimeout(t); t = setTimeout(() => { try { comfortLoadView(); } catch {} }, 900); }); }
     try { comfortInit(); setTimeout(() => { comfortDraw(); comfortLoadView(); }, 1500); setInterval(litSync, 600000); } catch {}
     // ---- Export / effacement ----
@@ -5520,6 +5564,7 @@
       };
       if (map.getSource("route")) map.getSource("route").setData(geojson); else renderMapSourcesAndLayers();
       drawAlertsOnMap(currentRoute);
+      try { rfCompute(d.coords); } catch {}
 
       document.getElementById("routeTitle").textContent = d.title;
       document.getElementById("routeMeta").textContent = (d.meta || "") + " • itinéraire enregistré";
@@ -6110,8 +6155,9 @@
       } else {
         if (destPinMarker) destPinMarker.remove();
         const el = document.createElement("div");
-        el.className = "route-pin"; el.style.background = "#ff3b30"; el.textContent = "B";
-        destPinMarker = new maplibregl.Marker({ element: el })
+        el.className = "dest-flag"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Drapeau d'arrivée : " + String(label || "destination"));
+        el.innerHTML = '<svg width="46" height="54" viewBox="0 0 46 54" aria-hidden="true"><ellipse cx="8" cy="51" rx="7" ry="2.6" fill="rgba(0,0,0,.28)"/><rect x="6" y="4" width="3.4" height="47" rx="1.7" fill="#1f2937" stroke="#fff" stroke-width="1"/><path d="M9.4 5h31v23h-31z" fill="#fff" stroke="#111827" stroke-width="2"/><path d="M9.4 5h7.75v5.75H9.4zM24.9 5h7.75v5.75H24.9zM17.15 10.75h7.75v5.75h-7.75zM32.65 10.75h7.75v5.75h-7.75zM9.4 16.5h7.75v5.75H9.4zM24.9 16.5h7.75v5.75H24.9zM17.15 22.25h7.75V28h-7.75zM32.65 22.25h7.75V28h-7.75z" fill="#111827"/><circle cx="7.7" cy="4" r="3.3" fill="#e11d48" stroke="#fff" stroke-width="1.2"/></svg>';
+        destPinMarker = new maplibregl.Marker({ element: el, anchor: "bottom-left", offset: [-7, 0] })
           .setLngLat([lon, lat]).setPopup(new maplibregl.Popup().setHTML(`<b>Arrivée :</b> ${escapeHTML(label)}`)).addTo(map);
       }
     }
@@ -7233,14 +7279,14 @@
         if (ICONS) addPoiIconLayer("tram-stops-icons", "tram-stops", null, stopIconExpr("tram"), visibleLayers.tram, 0, "tram-stops-layer", 17);
       }
 
-      const parkingGeoJSON = (map.getSource("parkings") && _srcSig["parkings"] === refId(allPlaces) + "|" + allPlaces.length) ? null : {
+      const parkingGeoJSON = (map.getSource("parkings") && _srcSig["parkings"] === refId(allPlaces) + "|" + allPlaces.length + "|" + rfSig()) ? null : {
         type: "FeatureCollection",
-        features: allPlaces.filter(p => p.cat === "parking").map(p => ({
+        features: allPlaces.filter(p => p.cat === "parking" && rfKeep(p)).map(p => ({
           type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] },
           properties: slimPlaceProps(p, "#007aff", "#ffffff")
         }))
       };
-      if (map.getSource("parkings")) setSrcIfChanged("parkings", refId(allPlaces) + "|" + allPlaces.length, () => parkingGeoJSON);
+      if (map.getSource("parkings")) setSrcIfChanged("parkings", refId(allPlaces) + "|" + allPlaces.length + "|" + rfSig(), () => parkingGeoJSON);
       else {
         map.addSource("parkings", { type: "geojson", data: parkingGeoJSON, cluster: true, clusterMaxZoom: 14, clusterRadius: 50 });
         map.addLayer({
@@ -7263,7 +7309,7 @@
 
       const poisGeoJSON = {
         type: "FeatureCollection",
-        features: allPlaces.filter(p => p.cat !== "parking" && visibleLayers[p.cat] && placePassesFine(p)).map(p => ({
+        features: allPlaces.filter(p => p.cat !== "parking" && visibleLayers[p.cat] && placePassesFine(p) && rfKeep(p)).map(p => ({
           type: "Feature",
           geometry: { type: "Point", coordinates: [p.lon, p.lat] },
           properties: slimPlaceProps(
@@ -7597,7 +7643,7 @@
           _search: s._search || s.name.toLowerCase()
         }));
       } else {
-        items = [...allPlaces];
+        items = allPlaces.filter(p => p.cat !== "pharmacy" && p.cat !== "medical");
         if (dirCategory === "all") {
           tramStops.forEach(s => {
             items.push({
@@ -13331,9 +13377,7 @@ onmessage=e=>{const d=e.data;try{const j=JSON.parse(d.text),els=j.elements||[],o
     const SLOT_KEY = "gps_pmr_slots_v1";
     const SLOT_DEFS = [
       { id: "home", icon: "🏠", label: "Maison", re: /\b(maison|domicile|chez moi)\b/ },
-      { id: "work", icon: "💼", label: "Travail", re: /\b(travail|boulot|bureau)\b/ },
-      { id: "doctor", icon: "🩺", label: "Médecin", re: /\b(medecin|docteur|cabinet medical)\b/ },
-      { id: "pharma", icon: "💊", label: "Pharmacie", re: /\b(pharmacie)\b/ }
+      { id: "work", icon: "💼", label: "Travail", re: /\b(travail|boulot|bureau)\b/ }
     ];
     let slots = {}; try { slots = JSON.parse(localStorage.getItem(SLOT_KEY) || "{}") || {}; } catch { slots = {}; }
     function slotsSave() { try { localStorage.setItem(SLOT_KEY, JSON.stringify(slots)); } catch {} }

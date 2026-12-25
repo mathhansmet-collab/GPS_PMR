@@ -134,7 +134,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     ok(r.gapAB>=20&&r.gapAB<=24&&r.gapAD>=20&&r.gapAD<=24,'['+label+'] 20–24 px entre Bâtiments / Accessibilité / Supabase',[r.gapAB,r.gapAD]);
     ok(r.rowGaps.every(g=>g>=10&&g<=13),'['+label+'] sous-lignes séparées de 10–12 px',r.rowGaps);
     ok(r.minChip>=44,'['+label+'] pastilles ≥ 44 px',r.minChip);
-    ok(r.nB===12,'12 filtres Bâtiments');
+    ok(r.nB===10,'10 filtres Bâtiments');
     ok(r.ow,'['+label+'] pas de débordement horizontal');
     await p.screenshot({path:'shot_dir_'+label+'.png'});
     // filtres fonctionnent

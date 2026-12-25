@@ -29,7 +29,7 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   await p.goto('http://localhost:'+PORT+'/'); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000}); await p.waitForTimeout(2000);
   const W=ms=>p.waitForTimeout(ms), E=(f,a)=>p.evaluate(f,a);
   // 1. favoris un toucher
-  ok(await E(()=>document.querySelectorAll('.slot-row .slot-btn').length===8),'2 rangées × 4 favoris rapides (accueil + mode simple)');
+  ok(await E(()=>document.querySelectorAll('.slot-row .slot-btn').length===4),'2 rangées × 2 favoris rapides (accueil + mode simple)');
   await E(()=>document.querySelector('#plannerCard .slot-btn[data-slot=home]').click()); await W(300);
   ok(await E(()=>document.getElementById('slotDlg').open),'bouton vide → boîte de choix');
   await E(()=>{ document.getElementById('slotQ').value=''; slotSearch(); }); await W(200);
@@ -40,11 +40,11 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   await E(()=>document.querySelector('#plannerCard .slot-btn[data-slot=home]').click());
   await p.waitForFunction(()=>!!currentRoute,null,{timeout:10000}); await W(500);
   ok(await E(()=>selectedDest&&selectedDest.name==='Chez moi'&&document.getElementById('destInput').value==='Chez moi'),'un appui → destination + itinéraire calculé');
-  ok(await E(()=>parseCommand('emmène-moi à la maison').intent==='dest'&&slotFromSpeech('la maison')==='home'&&slotFromSpeech('chez le medecin')==='doctor'&&slotFromSpeech('a la pharmacie')==='pharma'&&slotFromSpeech('au travail')==='work'&&slotFromSpeech('la gare')===null),'voix : maison / médecin / pharmacie / travail reconnus');
+  ok(await E(()=>parseCommand('emmène-moi à la maison').intent==='dest'&&slotFromSpeech('la maison')==='home'&&slotFromSpeech('chez le medecin')===null&&slotFromSpeech('a la pharmacie')===null&&slotFromSpeech('au travail')==='work'&&slotFromSpeech('la gare')===null),'voix : maison / travail reconnus (plus de médecin / pharmacie)');
   await E(()=>{ clearAddressField('dest'); }); await W(200);
   await E(()=>runVoiceCommand('emmène-moi à la maison')); await p.waitForFunction(()=>!!currentRoute&&selectedDest&&selectedDest.name==='Chez moi',null,{timeout:10000}); ok(true,'voix « emmène-moi à la maison » lance le trajet');
-  await E(()=>runVoiceCommand('emmène-moi à la pharmacie')); await W(300);
-  ok(await E(()=>document.getElementById('slotDlg').open&&/Pharmacie/.test(document.getElementById('slotTitle').textContent)),'voix : favori non défini → ouvre le choix');
+  await E(()=>runVoiceCommand('emmène-moi au travail')); await W(300);
+  ok(await E(()=>document.getElementById('slotDlg').open&&/Travail/.test(document.getElementById('slotTitle').textContent)),'voix : favori non défini → ouvre le choix');
   await E(()=>slotClose());
   await E(()=>{ slotOpenEdit('home'); slotClearCur(); }); ok(await E(()=>!JSON.parse(localStorage.getItem('gps_pmr_slots_v1')).home),'effacement d\'un favori');
   await E(()=>{ slotEditMode=true; slotsRender(); document.querySelector('#plannerCard .slot-btn[data-slot=work]').click(); }); await W(200);
