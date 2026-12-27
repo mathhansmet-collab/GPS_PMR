@@ -124,74 +124,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   const cats=await a.evaluate(()=>allPlaces.map(p=>p.name+'|'+p.cat));
   console.log('places',JSON.stringify(cats));
 
-  // ===== 1. TOURNÉE =====
-  ok(await a.evaluate(()=>!!document.getElementById('tripCard')&&!document.getElementById('battCard')&&!!document.getElementById('packCard')),'cartes Tournée / Hors ligne présentes (plus de carte Batterie)');
-  await a.evaluate(()=>tripQuickAdd('pharmacy'));
-  let T=await a.evaluate(()=>trip.stops.map(s=>s.name));
-  ok(T[0]==='Pharmacie Test','pharmacie ouverte préférée à la pharmacie fermée plus proche',T);
-  await a.evaluate(()=>tripQuickAdd('market'));
-  T=await a.evaluate(()=>trip.stops.map(s=>s.name));
-  ok(T.length===2&&T[1]==='Super Test','supermarché ajouté',T);
-  await a.evaluate(()=>tripQuickAdd('pharmacy')); // la seule restante est la fermée
-  await a.evaluate(()=>tripRemove(trip.stops.length-1));
-  await a.evaluate(()=>tripAdd(allPlaces.find(p=>p.name==='Pharmacie Test'))); // doublon
-  ok(await a.evaluate(()=>trip.stops.length)===2,'doublon refusé');
-  const res=await a.evaluate(async()=>{const r=await tripCompute(); return r&&{st:r.sched.items.map(x=>x.status),back:!!r.sched.backAt,legs:r.legs.length,n:r.coords.length};});
-  ok(res&&res.st.join()==='open,open'&&res.back&&res.legs===3,'tournée calculée : 2 étapes ouvertes + retour',res);
-  ok(await a.evaluate(()=>document.getElementById('tripSummary').textContent.includes('Tous les lieux sont ouverts')),'résumé « tous ouverts »');
-  await a.waitForTimeout(400);
-  ok(await a.evaluate(()=>{const s=map.getSource('trip-line'); return !!s&&s.serialize().data&&s.serialize().data.geometry.coordinates.length>10;}),'tracé de la tournée sur la carte');
-  ok(await a.evaluate(()=>document.querySelectorAll('#tripList .trip-row').length===2&&document.querySelectorAll('#tripList .badge.b-yes').length===2),'2 lignes avec badge « ouvert »');
-  // lieu fermé
-  await a.evaluate(()=>tripAdd(allPlaces.find(p=>p.name==='Pharmacie Fermée')));
-  const res2=await a.evaluate(async()=>{const r=await tripCompute(); return r.sched.items.map(x=>x.status);});
-  ok(res2[2]==='closed','pharmacie fermée détectée à l\'arrivée',res2);
-  ok(await a.evaluate(()=>/fermé/.test(document.getElementById('tripSummary').textContent)&&document.querySelectorAll('#tripList .badge.b-no').length===1),'avertissement « fermé » affiché');
-  await a.evaluate(()=>tripOptimize()); await a.waitForTimeout(500);
-  const ord=await a.evaluate(()=>trip.stops.map(s=>s.name));
-  ok(ord.length===3&&ord.indexOf('Pharmacie Fermée')>=0,'Meilleur ordre exécuté',ord);
-  await a.evaluate(()=>tripRemove(trip.stops.findIndex(s=>s.name==='Pharmacie Fermée')));
-  await a.evaluate(()=>tripMove(0,1));
-  ok(await a.evaluate(()=>trip.stops[0].name)==='Super Test','▲▼ réordonne');
-  await a.evaluate(()=>tripMove(0,1));
-  // heure de départ en soirée : départ à 03:00 → pharmacie fermée... on teste surtout le champ
-  await a.evaluate(()=>tripSetStart('03:00'));
-  const r3=await a.evaluate(async()=>{const r=await tripCompute(); return r.sched.items.map(x=>x.status);});
-  ok(Array.isArray(r3)&&r3.length===2,'départ programmé accepté',r3);
-  await a.evaluate(()=>tripSetStart(''));
-  // guidage étape par étape
-  await a.evaluate(()=>tripGo()); await a.waitForTimeout(2500);
-  ok(await a.evaluate(()=>trip.active&&currentRoute&&currentRoute.destName===trip.stops[0].name),'étape 1 : itinéraire lancé vers '+await a.evaluate(()=>trip.stops[0].name));
-  await a.evaluate(()=>tripGo()); await a.waitForTimeout(2500);
-  ok(await a.evaluate(()=>trip.done===1&&currentRoute.destName===trip.stops[1].name),'étape 2 lancée après « étape faite »');
-  ok(await a.evaluate(()=>document.querySelectorAll('#tripList .trip-done').length===1),'étape 1 marquée faite');
-  await a.evaluate(()=>tripGo()); await a.waitForTimeout(2500);
-  ok(await a.evaluate(()=>trip.back&&currentRoute.destName==='Retour au départ'),'retour au départ lancé');
-  await a.evaluate(()=>tripOnArrived());
-  ok(await a.evaluate(()=>!trip.active&&!trip.back),'fin de tournée à l\'arrivée');
-  // persistance
-  ok(await a.evaluate(()=>JSON.parse(localStorage.getItem('gps_pmr_trip_v1')).stops.length===2),'tournée sauvegardée');
-  await a.reload(); await a.waitForTimeout(3000);
-  ok(await a.evaluate(()=>trip.stops.length===2&&document.querySelectorAll('#tripList .trip-row').length===2),'tournée restaurée après rechargement');
-  await a.evaluate(()=>tripClear());
-  ok(await a.evaluate(()=>trip.stops.length===0&&document.getElementById('tripGoBtn').disabled),'tournée vidée');
-  // points d'entrée
-  await a.evaluate(()=>refreshCurrentZone(true)); await a.waitForTimeout(4000);
-  await a.evaluate(()=>switchTab('places')); await a.waitForTimeout(300);
-  ok(await a.evaluate(()=>document.querySelectorAll('#dirList .trip-btn').length>=3),'bouton « ➕ Étape » dans la liste');
-  await a.evaluate(()=>document.querySelector('#dirList .trip-btn').click());
-  ok(await a.evaluate(()=>trip.stops.length===1),'ajout depuis la liste');
-  await a.evaluate(()=>{ openPlacePopup(allPlaces.find(p=>p.name==='Super Test')); });
-  await a.waitForTimeout(200);
-  ok(await a.evaluate(()=>!!document.querySelector('.maplibregl-popup .trip-add-btn')),'bouton dans la fenêtre du lieu');
-  await a.evaluate(()=>document.querySelector('.maplibregl-popup .trip-add-btn').click());
-  ok(await a.evaluate(()=>trip.stops.length===2),'ajout depuis la fenêtre');
-  await a.evaluate(()=>{ selectedDest={name:'Resto 24h',lat:lat=47.4795,lon:-0.5616}; tripAddDest(); });
-  ok(await a.evaluate(()=>trip.stops.length===3),'ajout de la destination saisie');
-  for(let i=0;i<5;i++) await a.evaluate(i=>tripAdd({name:'X'+i,lat:47.48+i*0.001,lon:-0.56,cat:''}),i);
-  ok(await a.evaluate(()=>trip.stops.length===6),'maximum 6 étapes');
-  await a.evaluate(()=>tripClear());
-
+  ok(await a.evaluate(()=>!document.getElementById('tripCard')&&!document.getElementById('battCard')&&!!document.getElementById('packCard')),'cartes Tournée et Batterie retirées, Hors ligne présente');
   // ===== 2. BATTERIE =====
   await a.evaluate(()=>switchTab('map'));
   await a.evaluate(()=>{ batt.pct=30; batt.range=20; battSave(); battRender(); });
@@ -209,11 +142,6 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   ok(await a.evaluate(()=>!!document.querySelector('#routeBox .batt-slot .batt-ok')),'batterie suffisante : plus d\'alerte');
   await a.evaluate(()=>{ batt.pct=null; battSave(); battRender(); });
   ok(await a.evaluate(()=>document.querySelector('#routeBox .batt-slot').textContent.trim()===''),'sans niveau de batterie : rien d\'affiché');
-  // tournée + batterie
-  await a.evaluate(()=>{ batt.pct=20; batt.range=20; battSave(); battRender(); tripQuickAdd('pharmacy'); tripQuickAdd('market'); });
-  await a.evaluate(()=>tripCompute()); await a.waitForTimeout(1200);
-  ok(await a.evaluate(()=>/Ces lieux/.test(document.querySelector('#tripCard .batt-slot').textContent)||/Batterie insuffisante|Aller-retour risqué|Batterie suffisante/.test(document.querySelector('#tripCard .batt-slot').textContent)),'batterie évaluée sur la tournée');
-  await a.evaluate(()=>tripClear());
 
   // ===== 3. GARES SNCF =====
   ok(await a.evaluate(()=>{const g=osmTramStops.find(s=>s.name==='Gare Test SNCF'), l=osmTramStops.find(s=>s.name==='Station Légère'); return !!g&&g.isSncf===true&&!!l&&l.isSncf===false;}),'OSM : gare SNCF détectée, station légère exclue');
@@ -266,11 +194,6 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   for (const [name,w,h,extra] of [['iPhone13',390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:3,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}],['Pixel7',412,915,{isMobile:true,hasTouch:true,deviceScaleFactor:2.6,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36'}]]) {
     const D=await mk(w,h,extra); const d=D.p;
     await d.evaluate(()=>refreshCurrentZone(true)); await d.waitForTimeout(4500);
-    await d.evaluate(()=>{ tripQuickAdd('pharmacy'); tripQuickAdd('market'); batt.pct=25; batt.range=20; battSave(); battRender(); });
-    await d.evaluate(()=>tripCompute()); await d.waitForTimeout(1500);
-    const lay=await d.evaluate(()=>{ const c=document.getElementById('tripCard'); c.scrollIntoView(); return {sw:document.documentElement.scrollWidth,iw:innerWidth,cw:c.getBoundingClientRect().width,over:[...document.querySelectorAll('#tripCard *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).length}; });
-    ok(lay.sw<=lay.iw+1&&lay.over===0,name+' : carte Lieux sans débordement horizontal',lay);
-    await d.screenshot({path:'shot_f18_'+name+'.png'});
     await d.evaluate(()=>{ document.getElementById('packCard').open=true; });
     const lay2=await d.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth,over:[...document.querySelectorAll('#packCard *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).length}));
     ok(lay2.sw<=lay2.iw+1&&lay2.over===0,name+' : cartes Batterie / Hors ligne sans débordement',lay2);

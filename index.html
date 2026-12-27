@@ -2082,32 +2082,6 @@
         <div id="suggestionsBox" class="suggestions-list" style="display:none;" role="listbox" aria-label="Suggestions d'adresses"></div>
       </div>
 
-      <!-- TOURNÉE MULTI-ÉTAPES -->
-      <details class="card" id="tripCard">
-        <summary class="sub" style="cursor:pointer;font-weight:700;">🧭 Trajets : plusieurs étapes <span id="tripCount" class="badge b-gov" style="display:none;"></span></summary>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-          <div class="sub">Ex. supermarché, puis mairie, puis retour. L'appli vérifie que chaque lieu est <b>ouvert à l'heure où vous y arrivez</b>.</div>
-          <div class="chip-wrap">
-            <button class="chip" onclick="tripQuickAdd('market')">🛒 Supermarché / commerce</button>
-            <button class="chip" onclick="tripAddDest()">➕ Destination saisie</button>
-          </div>
-          <div id="tripList"></div>
-          <div class="row" style="gap:10px;flex-wrap:wrap;">
-            <label class="sub">Départ à <input id="tripStart" type="time" onchange="tripSetStart(this.value)" style="width:auto;" aria-label="Heure de départ (vide = maintenant)" /></label>
-            <label class="sub" style="display:flex;align-items:center;gap:5px;"><input id="tripReturn" type="checkbox" checked onchange="tripSetReturn(this.checked)" style="width:auto;" /> Retour au départ</label>
-          </div>
-          <div id="tripSummary"></div>
-          <div class="row" style="gap:6px;flex-wrap:wrap;">
-            <button onclick="tripOptimize()">🔀 Meilleur ordre</button>
-            <button id="tripCheckBtn" class="primary" onclick="tripCompute()">✅ Vérifier le trajet</button>
-          </div>
-          <div class="row" style="gap:6px;">
-            <button id="tripGoBtn" class="go" style="flex:1;" onclick="tripGo()">▶ Démarrer le trajet</button>
-            <button onclick="tripClear()" aria-label="Vider le trajet">🗑</button>
-          </div>
-          <div class="batt-slot" data-scope="trip"></div>
-        </div>
-      </details>
 
       <!-- BATTERIE DU FAUTEUIL -->
 
@@ -5917,9 +5891,6 @@
         container.querySelector("button").before(box);
         sncfFill(s, box);
       }
-      const tb = document.createElement("button"); tb.textContent = "➕ Ajouter au trajet"; tb.style.width = "100%";
-      tb.addEventListener("click", () => tripAdd({ name: s.name, lat: s.lat, lon: s.lon, cat: "" }));
-      container.firstElementChild.appendChild(tb);
       new maplibregl.Popup().setLngLat([Number(s.lon), Number(s.lat)]).setDOMContent(container).addTo(map);
       fetchLivePassages(Number(s.lat), Number(s.lon), s.name, container.querySelector(".live-passages-box"));
     }
@@ -7556,7 +7527,6 @@
             </div>
           ` : ""}
           <button class="primary go-route-btn" style="margin-top:4px;width:100%;">♿ Calculer l'itinéraire</button>
-          <button class="trip-add-btn" style="width:100%;">➕ Ajouter au trajet</button>
         </div>
       `;
       const popup = new maplibregl.Popup().setLngLat([Number(p.lon), Number(p.lat)]).setDOMContent(container).addTo(map);
@@ -7571,7 +7541,6 @@
       container.querySelector(".go-route-btn").addEventListener("click", () => {
         routeTo(Number(p.lat), Number(p.lon), p.name, { isParkingRoute: p.cat === "parking" });
       });
-      container.querySelector(".trip-add-btn").addEventListener("click", () => { if (tripAdd(p)) popup.remove(); });
     }
 
     function toggleMapLayer(layerKey, btn) {
@@ -7734,7 +7703,6 @@
           <div class="row" style="margin-top:2px;">
             <button style="flex:1;padding:6px;" class="see-btn">📍 Voir</button>
             <button style="flex:1;padding:6px;" class="primary go-btn">♿ Y aller</button>
-            <button style="flex:0 0 auto;padding:6px 10px;" class="trip-btn" aria-label="Ajouter au trajet" title="Ajouter au trajet">➕ Étape</button>
           </div>
         `;
         if (isVotable) {
@@ -7748,7 +7716,6 @@
           else if (p.rawBusStop) openBusStopPopup(p.rawBusStop);
           else openPlacePopup(p);
         });
-        card.querySelector(".trip-btn").addEventListener("click", () => tripAdd(p));
         card.querySelector(".go-btn").addEventListener("click", () => {
           switchTab("map");
           routeTo(p.lat, p.lon, p.name, { isParkingRoute: p.cat === "parking" });
@@ -10630,6 +10597,7 @@
         return { stops, ret: o.ret !== false, done: Math.max(0, Math.min(stops.length, o.done | 0)), startHM: /^\d{1,2}:\d{2}$/.test(o.startHM || "") ? o.startHM : "", origin: okPt({ ...o.origin, name: "o" }) ? { lat: +o.origin.lat, lon: +o.origin.lon } : null };
       } catch { return {}; } })());
     trip.res = null; trip.markers = []; trip.busy = false; trip.active = false; trip.back = false;
+    trip.stops = []; trip.done = 0; try { localStorage.removeItem(TRIP_KEY); } catch {}   // fonction « plusieurs étapes » retirée de l'interface
     const tripSave = () => { try { localStorage.setItem(TRIP_KEY, JSON.stringify({ stops: trip.stops, ret: trip.ret, done: trip.done, startHM: trip.startHM, origin: trip.origin })); } catch {} };
     const TRIP_ICON = { pharmacy: "💊", market: "🛒", medical: "🩺", admin: "🏛️", restaurant: "🍽️", bar: "🍻", venue: "🎭", toilet: "🚻", parking: "🅿️" };
     function tripStartMs() {
