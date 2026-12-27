@@ -4401,6 +4401,27 @@
 
     // MARK: - Passages en direct Irigo (Angers) + Info stations France
 
+    // [Maintenance 2026-12-27] Le jeu « bus-tram-circulation-passages » n'existe plus sur data.angers.fr (404) : secours par Transitous
+    // (MOTIS, CORS ouvert, horaires Irigo + temps réel quand le réseau le publie). Retourne le même format { line, dest, diffMin, color }.
+    async function transitousPassages(lat, lon) {
+      const TB = "https://api.transitous.org/api";
+      const r1 = await fetchWithTimeout(`${TB}/v1/reverse-geocode?place=${(+lat).toFixed(6)},${(+lon).toFixed(6)}&type=STOP`, {}, 6000);
+      if (!r1.ok) throw new Error("Transitous " + r1.status);
+      const stop = ((await r1.json()) || []).find(p => p && p.type === "STOP" && p.id && distanceMeters(lat, lon, p.lat, p.lon) < 300);
+      if (!stop) return [];
+      const r2 = await fetchWithTimeout(`${TB}/v5/stoptimes?stopId=${encodeURIComponent(stop.id)}&n=12`, {}, 6000);
+      if (!r2.ok) throw new Error("Transitous " + r2.status);
+      const nowMs = Date.now();
+      return ((await r2.json()).stopTimes || []).map(st => {
+        const pl = st && st.place; if (!pl || st.cancelled || st.tripCancelled) return null;
+        const iso = pl.departure || pl.arrival; if (!iso) return null;
+        const diffMin = Math.round((new Date(iso).getTime() - nowMs) / 60000);
+        if (!isFinite(diffMin) || diffMin < -1 || diffMin > 90) return null;
+        const color = /^[0-9a-f]{6}$/i.test(st.routeColor || "") ? "#" + st.routeColor : "";
+        return { line: String(st.displayName || st.routeShortName || "?").slice(0, 12), dest: String(st.headsign || "").slice(0, 60), diffMin, color };
+      }).filter(Boolean).sort((a, b) => a.diffMin - b.diffMin).slice(0, 5);
+    }
+
     async function fetchLivePassages(lat, lon, stopName, containerEl) {
       if (!containerEl) return;
       if (!isNearAngers(lat, lon)) {
@@ -4410,11 +4431,13 @@
       try {
         const whereClause = `within_distance(coordonnees,geom'POINT(${lon} ${lat})',220m) AND depart>=now()`;
         const url = `https://data.angers.fr/api/explore/v2.1/catalog/datasets/bus-tram-circulation-passages/records?where=${encodeURIComponent(whereClause)}&order_by=depart%20asc&limit=15`;
-        const res = await fetchWithTimeout(url, {}, 6000);
-        if (!res.ok) throw new Error("API Irigo indisponible");
-        let records = (await res.json()).results || [];
+        // [Maintenance 2026-12-27] API Angers absente ou en panne → secours Transitous (plus de message « indisponible » systématique)
+        let res = null; try { res = await fetchWithTimeout(url, {}, 6000); } catch {}
+        let upcomingAlt = null;
+        if (!res || !res.ok) upcomingAlt = await transitousPassages(lat, lon);
+        let records = upcomingAlt ? [] : ((await res.json()).results || []);
 
-        if (records.length === 0 && stopName) {
+        if (!upcomingAlt && records.length === 0 && stopName) {
           const cleanName = stopName.replace(/[-'"\\]/g, " ").trim();
           const urlByName = `https://data.angers.fr/api/explore/v2.1/catalog/datasets/bus-tram-circulation-passages/records?where=${encodeURIComponent(`search(nomarret,"${cleanName}") AND depart>=now()`)}&order_by=depart%20asc&limit=12`;
           const r2 = await fetchWithTimeout(urlByName, {}, 6000);
@@ -4422,7 +4445,7 @@
         }
 
         const nowMs = Date.now();
-        const upcoming = records
+        const upcoming = upcomingAlt || records
           .map(r => {
             const iso = r.arrivee || r.depart || r.arriveetheorique;
             if (!iso) return null;
@@ -4439,7 +4462,7 @@
         }
 
         containerEl.innerHTML = upcoming.map(u => {
-          const color = tramColors[u.line] || busColors[u.line] || "#5856d6";
+          const color = tramColors[u.line] || busColors[u.line] || u.color || "#5856d6";      // [Maintenance 2026-12-27] u.color : couleur de ligne fournie par Transitous
           const etaText = u.diffMin <= 0 ? "À l'approche" : `Dans ${u.diffMin} min`;
           return `
             <div class="live-passage-row">
@@ -10091,7 +10114,10 @@
         liveFeeds: [{ id: "Angers (capteurs)", url: "https://data.angers.fr/api/explore/v2.1/catalog/datasets/parking-angers/records", angersOnly: true }] },
       staticBadge: "ℹ️ Horaires théoriques • Arrêts PMR affichés"
     };
-    const IRIGO_NET = { t: "Réseau urbain Irigo", irigo: true, v: "irigo:json" };
+    // [Maintenance 2026-12-27] Le jeu de données JSON « bus-tram-position-tr » a disparu de data.angers.fr (404) : repli sur le flux
+    // GTFS-RT officiel d'Irigo (catalogue transport.data.gouv.fr), lu comme les autres réseaux (accès direct puis relais si CORS refusé).
+    // Le flux JSON est retenté toutes les heures au cas où il reviendrait.
+    const IRIGO_NET = { t: "Réseau urbain Irigo", irigo: true, v: "irigo:json", pan: "https://ara-api.enroute.mobi/irigo/gtfs/vehicle-positions", jsonDeadAt: 0 };
     function irigoVehicles(rows) {
       const out = [];
       for (const r of rows || []) {
@@ -10259,19 +10285,27 @@
       if (document.hidden || map.getZoom() < 11 || !navigator.onLine) return next(20000);
       const ctrl = RT.abort = new AbortController(), net = RT.net;
       try {
-        let list;
-        if (net.irigo) list = await irigoFetch(ctrl.signal);
-        else {
-          const res = await rtFetch(net.v, { signal: ctrl.signal }, 9000);
+        let list, feed = net.v;
+        if (net.irigo) {
+          feed = net.pan;
+          if (!net.jsonDeadAt || Date.now() - net.jsonDeadAt > 3600000) {      // [Maintenance 2026-12-27] JSON Angers d'abord, GTFS-RT en secours
+            try { list = await irigoFetch(ctrl.signal); net.jsonDeadAt = 0; }
+            catch (e) { if ((e && e.name === "AbortError" && ctrl.signal.aborted) || !net.pan) throw e; net.jsonDeadAt = Date.now(); }
+          }
+        }
+        if (!list) {
+          const res = await rtFetch(feed, { signal: ctrl.signal }, 9000);
           if (!res.ok) throw new Error("HTTP " + res.status);
           list = decodeVehiclePositions(new Uint8Array(await res.arrayBuffer()));
+          // [Maintenance 2026-12-27] même règle que le flux JSON Irigo : flotte à plancher bas, accessibilité déduite si le flux ne la précise pas
+          if (net.irigo) list.forEach(v => { if (!v.wc || v.wc === "unk") { v.wc = "yes"; v.inferred = true; } });
         }
         if (RT.net !== net) return;
         RT.fails = 0; RT.vehicles = list.length; RT.ts = Date.now();
         if (!net.irigo && (!RT.alertAt || Date.now() - RT.alertAt > 60000)) { RT.alertAt = Date.now(); rtLoadAlerts(net, ctrl.signal); }      // alertes ascenseur du réseau : 1 fois par minute
         if (ensureRtLayer()) map.getSource("rt-vehicles").setData(rtGeo(list));
         rtInfo(list.length ? `🔴 Temps réel : ${net.t} • ${list.length} véhicule${list.length > 1 ? "s" : ""} (mise à jour ${hhmm(RT.ts)})${RT.lifts && RT.lifts.length ? " • ⚠️ " + RT.lifts.length + " alerte(s) ascenseur : " + RT.lifts.join(" ; ") : ""}` : `🔴 ${net.t} : aucun véhicule en circulation signalé pour l'instant.`);
-        next(Math.max(CONFIG.rtPollMs * (psOn ? 4 : 1), (net.v && RT_PROXY.directFail.has(net.v) && rtProxyUrl()) ? 50000 : 0));      // via relais : ≥ 50 s (limite du relais)
+        next(Math.max(CONFIG.rtPollMs * (psOn ? 4 : 1), (feed && RT_PROXY.directFail.has(feed) && rtProxyUrl()) ? 50000 : 0));      // via relais : ≥ 50 s (limite du relais) — [Maintenance 2026-12-27] feed = flux réellement lu (Irigo GTFS-RT compris)
       } catch (e) {
         if (RT.net !== net || (e && e.name === "AbortError" && ctrl.signal.aborted)) return;
         RT.fails++;
