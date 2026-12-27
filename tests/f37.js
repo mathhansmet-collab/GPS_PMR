@@ -146,10 +146,10 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   { const {ctx,p}=await open({width:1280,height:800},false);
     const c=await p.evaluate(()=>{
       const cs=(sel,prop)=>{const e=document.querySelector(sel); return e?getComputedStyle(e)[prop]:null;};
-      const e=document.getElementById('battPct');
+      const e=document.querySelector('input[type=number]');
       return {
         font:cs('body','fontFamily'),
-        btnApp:cs('button','appearance'), num:cs('#battPct','appearance'), numWk:cs('#battPct','webkitAppearance'),
+        btnApp:cs('button','appearance'), num:cs('input[type=number]','appearance'), numWk:cs('input[type=number]','webkitAppearance'),
         sel:cs('select','appearance'), selPad:cs('select','paddingRight'), search:cs('#placesFilter','appearance'),
         sbw:cs('.scroll-area','scrollbarWidth')||cs('.sidebar','scrollbarWidth'), sbc:cs('.sidebar','scrollbarColor'),
         overs:cs('.sidebar','overscrollBehaviorY'), bs:cs('.sidebar','boxSizing'), bsb:cs('button','boxSizing'),

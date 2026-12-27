@@ -2310,18 +2310,7 @@
           </details>
             </div>
           </details>      </section>
-      <details class="card" id="battCard">
-        <summary class="sub" style="cursor:pointer;font-weight:700;">🔋 Batterie du fauteuil électrique <span id="battBadge" class="badge b-gov" style="display:none;"></span></summary>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-          <div class="batt-fields">
-            <label class="sub">Charge actuelle (%)<input id="battPct" type="number" min="0" max="100" inputmode="numeric" placeholder="ex. 70" oninput="battChanged()" /></label>
-            <label class="sub">Autonomie max (km)<input id="battRange" type="number" min="5" max="150" inputmode="numeric" oninput="battChanged()" /></label>
-            <label class="sub">Réserve de sécurité (%)<input id="battReserve" type="number" min="0" max="60" inputmode="numeric" oninput="battChanged()" /></label>
-          </div>
-          <div class="batt-slot" data-empty="1"></div>
-          <div class="sub">Estimation indicative (distance + dénivelé). Elle dépend de votre fauteuil, de votre poids, du revêtement et de la température : ajustez « Autonomie max » d'après votre expérience.</div>
-        </div>
-      </details>      <section class="space-sec" aria-labelledby="spaceOffTitle"><h2 class="lg-title" id="spaceOffTitle">📴 Hors-ligne &amp; données</h2></section>
+      <section class="space-sec" aria-labelledby="spaceOffTitle"><h2 class="lg-title" id="spaceOffTitle">📴 Hors-ligne &amp; données</h2></section>
       <details class="card" id="pmrDataCard">
         <summary class="sub" style="cursor:pointer; font-weight:700;">🗺️ Données d'accessibilité (France entière)</summary>
         <div class="sub" style="margin-top:6px;">Trottoirs, escaliers, bordures, travaux, toilettes et places PMR autour de la carte, colorés selon <b>votre</b> fauteuil : 🟢 praticable • 🟠 difficile • 🔴 bloquant.</div>
@@ -3874,6 +3863,22 @@
       setStatus("🧹 Notes, repères et obstacles locaux effacés.", "ok");
     }
 
+    // Efface le tronçon déjà parcouru (comme Google Maps / Plans) : le tracé affiché part de la position sur le trajet
+    function trimTravelled() {
+      try {
+        if (!nav || !nav.geo || !map.getSource("route")) return;
+        const g = nav.geo, pr = nav.progress, now = Date.now();
+        if (pr < 3 || (nav.trimP != null && Math.abs(pr - nav.trimP) < 3)) return;
+        if (nav.trimAt && now - nav.trimAt < 500) { if (!nav.trimT) { const n0 = nav; nav.trimT = setTimeout(() => { n0.trimT = 0; if (nav === n0) trimTravelled(); }, 520); } return; }
+        nav.trimAt = now; nav.trimP = pr;
+        let i = 0; while (i < g.cum.length - 2 && g.cum[i + 1] < pr) i++;
+        const pt = pointAtDistance(g, pr);
+        const rest = [[pt.lon, pt.lat]].concat(g.coords.slice(i + 1));
+        if (rest.length < 2) rest.push(g.coords[g.coords.length - 1]);
+        map.getSource("route").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: rest } });
+      } catch {}
+    }
+
     function processGuidance(lat, lon, acc) {
       if (!nav || nav.arrived || !currentRoute) return;
       const car = activeTransportTab === "car";
@@ -3905,6 +3910,7 @@
       }
       nav.jump = null;
       nav.progress = Math.max(nav.progress, p.along);
+      trimTravelled();
 
       // 2. Étape courante
       const prevIdx = nav.stepIdx;
@@ -8143,6 +8149,7 @@
       clearTimeout(arriveTimer);
       isNavigating = false;
       nav = null;
+      try { if (currentRoute && map.getSource("route")) map.getSource("route").setData(currentRoute.geojson); } catch {}   // le trajet complet réapparaît
       stopAutoNight();
       stopBackgroundKeepAlive();
       stopNativeBackgroundLocation();
@@ -10821,11 +10828,13 @@
     let battLast = null, battCharge = null;
     const battSave = () => { try { localStorage.setItem(BATT_KEY, JSON.stringify(batt)); } catch {} };
     function battInit() {
+      if (!gid("battPct")) { battRender(); return; }   // section « Batterie du fauteuil » retirée de l'interface
       gid("battPct").value = batt.pct == null ? "" : batt.pct;
       gid("battRange").value = batt.range; gid("battReserve").value = batt.reserve;
       battRender();
     }
     function battChanged() {
+      if (!gid("battPct")) return;
       const p = parseFloat(gid("battPct").value), r = parseFloat(gid("battRange").value), s = parseFloat(gid("battReserve").value);
       batt.pct = isNaN(p) ? null : Math.max(0, Math.min(100, p));
       batt.range = r > 3 && r < 200 ? r : 40;
@@ -10850,7 +10859,7 @@
     }
     function battHTML(r) {
       const lab = battLast.label;
-      if (r.level === "unknown") return `<div class="sub">🔋 Renseignez votre batterie pour vérifier l'aller-retour.</div>`;
+      if (r.level === "unknown") return "";   // le niveau de batterie ne se saisit plus dans l'interface : rien à afficher
       const rtTxt = battLast.tour ? `${lab} : ~${r.rt} % de batterie` : `Aller ~${r.one} % • aller-retour ~${r.rt} %`;
       if (r.level === "ok") return `<div class="batt-box batt-ok">🔋 <b>Batterie suffisante</b> — ${rtTxt}. Il vous resterait ~${Math.max(0, r.remainRT)} % ${battLast.tour ? "en fin de parcours" : "après l'aller-retour"}.</div>`;
       const danger = r.level === "danger";

@@ -143,10 +143,6 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     ok(m.small.length===0,`[${label}] boutons et accordéons ≥ 44 px`,m.small);
     ok(m.tight.length===0,`[${label}] ≥ 8 px entre boutons voisins`,m.tight);
     ok(m.ow,`[${label}] aucun débordement horizontal`);
-    // batterie 3 colonnes
-    await p.evaluate(()=>{ switchTab('directory'); document.getElementById('battCard').open=true; snapSheet(2); }); await p.waitForTimeout(500);
-    const bt=await p.evaluate(()=>{ const ins=['battPct','battRange','battReserve'].map(i=>document.getElementById(i)); const r=ins.map(i=>i.getBoundingClientRect()); const cs=ins.map(i=>parseFloat(getComputedStyle(i).fontSize)); return {tops:r.map(x=>Math.round(x.top)),h:r.map(x=>Math.round(x.height)),w:r.map(x=>Math.round(x.width)),fs:cs,gap:r[1].left-r[0].right,right:Math.round(r[2].right),vw:innerWidth}; });
-    ok(bt.tops[0]===bt.tops[1]&&bt.tops[1]===bt.tops[2]&&bt.h.every(x=>x===44)&&bt.gap>=8&&bt.fs.every(f=>f>=16)&&bt.right<=bt.vw,`[${label}] batterie : 3 champs alignés, 44 px, ≥ 8 px, police 16`,bt);
     // pas de survol collant : mobile = (hover:none)
     ok(await p.evaluate(()=>matchMedia('(hover: none)').matches),`[${label}] écran tactile détecté (hover: none)`);
     if(label==='390'){

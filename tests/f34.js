@@ -185,7 +185,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     // --- boutons PMR
     await p.evaluate(()=>{ [...document.querySelectorAll('.tabs button')].find(b=>/Naviguer/.test(b.textContent)).click(); }); await p.waitForTimeout(400);
     // partage
-    await p.evaluate(()=>{ window.__shared=null; navigator.share=(d)=>{window.__shared=d; return Promise.resolve();}; document.getElementById('battPct').value='63'; battChanged(); currentRoute={destLat:47.48,destLon:-0.55,destName:'Mairie Test',coords:[],steps:[],geojson:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}}; });
+    await p.evaluate(()=>{ window.__shared=null; navigator.share=(d)=>{window.__shared=d; return Promise.resolve();}; batt.pct=63; battSave(); battRender(); currentRoute={destLat:47.48,destLon:-0.55,destName:'Mairie Test',coords:[],steps:[],geojson:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}}; });
     await p.evaluate(()=>sharePmrTrip()); await p.waitForTimeout(300);
     const sh=await p.evaluate(()=>window.__shared);
     ok(sh&&/Mairie Test/.test(sh.text)&&/Batterie du fauteuil : 63 %/.test(sh.text)&&/openstreetmap\.org\/\?mlat=47\.4/.test(sh.text)&&/Ma position/.test(sh.text),`[${label}] partage Aidant : destination + position + batterie`,sh);

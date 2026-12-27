@@ -125,7 +125,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   console.log('places',JSON.stringify(cats));
 
   // ===== 1. TOURNÉE =====
-  ok(await a.evaluate(()=>!!document.getElementById('tripCard')&&!!document.getElementById('battCard')&&!!document.getElementById('packCard')),'cartes Tournée / Batterie / Hors ligne présentes');
+  ok(await a.evaluate(()=>!!document.getElementById('tripCard')&&!document.getElementById('battCard')&&!!document.getElementById('packCard')),'cartes Tournée / Hors ligne présentes (plus de carte Batterie)');
   await a.evaluate(()=>tripQuickAdd('pharmacy'));
   let T=await a.evaluate(()=>trip.stops.map(s=>s.name));
   ok(T[0]==='Pharmacie Test','pharmacie ouverte préférée à la pharmacie fermée plus proche',T);
@@ -194,25 +194,23 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
 
   // ===== 2. BATTERIE =====
   await a.evaluate(()=>switchTab('map'));
-  await a.evaluate(()=>{ document.getElementById('battPct').value='30'; document.getElementById('battRange').value='20'; battChanged(); });
+  await a.evaluate(()=>{ batt.pct=30; batt.range=20; battSave(); battRender(); });
   await a.evaluate(()=>routeTo(47.4784,-0.5632+1600/(111320*Math.cos(47.4784*Math.PI/180)),'Destination test'));
   await a.waitForTimeout(3500);
   let bt=await a.evaluate(()=>[...document.querySelectorAll('.batt-slot')].map(e=>e.textContent.trim().slice(0,60)));
   console.log('slots',JSON.stringify(bt));
   ok(await a.evaluate(()=>!!document.querySelector('#routeBox .batt-slot .batt-box.batt-danger, #routeBox .batt-slot .batt-box.batt-warn')),'alerte batterie (30 % / 20 km / 3,2 km A/R)');
-  ok(await a.evaluate(()=>/Aller-retour risqué|Batterie insuffisante/.test(document.querySelector('#battCard .batt-slot').textContent)),'alerte aussi dans la carte Batterie');
-  ok(await a.evaluate(()=>document.getElementById('battBadge').textContent!==''),'pastille d\'alerte sur le titre');
   await a.evaluate(()=>document.querySelector('#routeBox .batt-slot button.primary').click());
   await a.waitForTimeout(1500);
   const chg=await a.evaluate(()=>({n:document.querySelectorAll('#routeBox .batt-charge .batt-item').length,txt:document.querySelector('#routeBox .batt-charge').textContent}));
   ok(chg.n>=2&&/Prise Médiathèque/.test(chg.txt)&&/sans garantie/i.test(chg.txt),'recharge : prise OSM + lieux où demander',chg);
   ok(M.log.includes('charge'),'requête Overpass « socket:schuko » émise');
-  await a.evaluate(()=>{ document.getElementById('battPct').value='95'; document.getElementById('battRange').value='40'; battChanged(); });
-  ok(await a.evaluate(()=>!!document.querySelector('#routeBox .batt-slot .batt-ok')&&!document.querySelector('#battBadge').textContent.includes('⚠')),'batterie suffisante : plus d\'alerte');
-  await a.evaluate(()=>{ document.getElementById('battPct').value=''; battChanged(); });
-  ok(await a.evaluate(()=>/Renseignez votre batterie/.test(document.querySelector('#routeBox .batt-slot').textContent)),'sans niveau saisi : invitation à le renseigner');
+  await a.evaluate(()=>{ batt.pct=95; batt.range=40; battSave(); battRender(); });
+  ok(await a.evaluate(()=>!!document.querySelector('#routeBox .batt-slot .batt-ok')),'batterie suffisante : plus d\'alerte');
+  await a.evaluate(()=>{ batt.pct=null; battSave(); battRender(); });
+  ok(await a.evaluate(()=>document.querySelector('#routeBox .batt-slot').textContent.trim()===''),'sans niveau de batterie : rien d\'affiché');
   // tournée + batterie
-  await a.evaluate(()=>{ document.getElementById('battPct').value='20'; document.getElementById('battRange').value='20'; battChanged(); tripQuickAdd('pharmacy'); tripQuickAdd('market'); });
+  await a.evaluate(()=>{ batt.pct=20; batt.range=20; battSave(); battRender(); tripQuickAdd('pharmacy'); tripQuickAdd('market'); });
   await a.evaluate(()=>tripCompute()); await a.waitForTimeout(1200);
   ok(await a.evaluate(()=>/Ces lieux/.test(document.querySelector('#tripCard .batt-slot').textContent)||/Batterie insuffisante|Aller-retour risqué|Batterie suffisante/.test(document.querySelector('#tripCard .batt-slot').textContent)),'batterie évaluée sur la tournée');
   await a.evaluate(()=>tripClear());
@@ -268,13 +266,13 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
   for (const [name,w,h,extra] of [['iPhone13',390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:3,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}],['Pixel7',412,915,{isMobile:true,hasTouch:true,deviceScaleFactor:2.6,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36'}]]) {
     const D=await mk(w,h,extra); const d=D.p;
     await d.evaluate(()=>refreshCurrentZone(true)); await d.waitForTimeout(4500);
-    await d.evaluate(()=>{ tripQuickAdd('pharmacy'); tripQuickAdd('market'); document.getElementById('battPct').value='25'; document.getElementById('battRange').value='20'; battChanged(); });
+    await d.evaluate(()=>{ tripQuickAdd('pharmacy'); tripQuickAdd('market'); batt.pct=25; batt.range=20; battSave(); battRender(); });
     await d.evaluate(()=>tripCompute()); await d.waitForTimeout(1500);
     const lay=await d.evaluate(()=>{ const c=document.getElementById('tripCard'); c.scrollIntoView(); return {sw:document.documentElement.scrollWidth,iw:innerWidth,cw:c.getBoundingClientRect().width,over:[...document.querySelectorAll('#tripCard *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).length}; });
     ok(lay.sw<=lay.iw+1&&lay.over===0,name+' : carte Lieux sans débordement horizontal',lay);
     await d.screenshot({path:'shot_f18_'+name+'.png'});
-    await d.evaluate(()=>{ document.getElementById('battCard').open=true; document.getElementById('packCard').open=true; document.getElementById('battCard').scrollIntoView(); });
-    const lay2=await d.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth,over:[...document.querySelectorAll('#battCard *,#packCard *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).length}));
+    await d.evaluate(()=>{ document.getElementById('packCard').open=true; });
+    const lay2=await d.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth,over:[...document.querySelectorAll('#packCard *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).length}));
     ok(lay2.sw<=lay2.iw+1&&lay2.over===0,name+' : cartes Batterie / Hors ligne sans débordement',lay2);
     await D.ctx.close();
   }

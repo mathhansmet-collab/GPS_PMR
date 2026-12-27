@@ -174,7 +174,7 @@ const recInit=()=>{
     ok(hv.idx>=1&&hv.pat&&hv.spk>=1,'A: changement de direction : vibration [200,100,200] + voix',hv);
     await p.evaluate(()=>stopGuidance());
     // Carte 3 : batterie + obstacle
-    await p.evaluate(()=>{ document.getElementById('battPct').value='62'; document.getElementById('battRange').value='30'; document.getElementById('battReserve').value='15'; battChanged(); }); await p.waitForTimeout(1700);
+    await p.evaluate(()=>{ batt.pct=62; batt.range=30; batt.reserve=15; battSave(); battRender(); try{watchBatteryCheck(); watchUpdateBatt();}catch{} }); await p.waitForTimeout(1700);
     const bt=await p.evaluate(()=>({big:document.getElementById('wBatt').textContent,km:document.getElementById('wBattKm').textContent,fs:parseFloat(getComputedStyle(document.getElementById('wBatt')).fontSize)}));
     ok(/62 ?%/.test(bt.big)&&/19 km/.test(bt.km)&&bt.fs>=40,'A: carte 3 : autonomie en gros chiffres',bt);
     const n0=await p.evaluate(()=>communityObstacles.length);
@@ -251,7 +251,7 @@ const recInit=()=>{
     console.log('ALERT',JSON.stringify(al),JSON.stringify(n5));
     ok(al&&n5.length===1&&/⚠️/.test(n5[0]),'D: alerte (pente / bordure) envoyée sur son propre canal',n5);
     // batterie sous la réserve
-    await p.evaluate(()=>{ watchBattWarned=false; document.getElementById('battPct').value='10'; document.getElementById('battReserve').value='15'; battChanged(); }); await p.waitForTimeout(1200);
+    await p.evaluate(()=>{ watchBattWarned=false; batt.pct=10; batt.reserve=15; battSave(); battRender(); try{watchBatteryCheck(); watchUpdateBatt();}catch{} }); await p.waitForTimeout(1200);
     ok(await p.evaluate(async()=>{ const r=await navigator.serviceWorker.ready; return (await r.getNotifications({tag:'gps-pmr-batt'})).length===1; }),'D: alerte batterie sous la réserve');
     // action « Arrêter » reçue depuis le Service Worker
     ok(await p.evaluate(()=>isNavigating),'D: guidage en cours avant l\'action');

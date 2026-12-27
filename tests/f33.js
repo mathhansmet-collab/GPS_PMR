@@ -142,15 +142,7 @@ let fails=0; const ok=(c,m,extra)=>{ if(!c){fails++;console.log('❌',m,extra===
     ok(await p.evaluate(()=>document.querySelector('#dirFineChips [data-f="door80"]').classList.contains('active')&&getComputedStyle(document.getElementById('fineReset')).display!=='none'),'['+label+'] filtre porte ≥ 80 actif + réinitialiser visible');
     await p.evaluate(()=>document.getElementById('fineReset').click()); await p.waitForTimeout(200);
     ok(await p.evaluate(()=>!document.querySelector('#dirFineChips [data-f="door80"]').classList.contains('active')),'['+label+'] réinitialiser OK');
-    // batterie
-    await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs button')].find(b=>/Naviguer/.test(b.textContent)); switchTab('directory'); const d=document.getElementById('battCard'); d.open=true; }); await p.waitForTimeout(400);
-    const bt=await p.evaluate(()=>{ const ins=['battPct','battRange','battReserve'].map(i=>document.getElementById(i)); const rr=ins.map(i=>i.getBoundingClientRect()); const ls=ins.map(i=>i.parentElement.firstChild.textContent.trim()); const lh=ins.map(i=>{const l=i.parentElement; const c=document.createRange(); c.selectNodeContents(l.firstChild); return Math.round(c.getBoundingClientRect().height);});
-      return {tops:rr.map(r=>Math.round(r.top)),h:rr.map(r=>Math.round(r.height)),ls,lh,grid:getComputedStyle(document.querySelector('.batt-fields')).gridTemplateColumns.split(' ').length,gap:getComputedStyle(document.querySelector('.batt-fields')).columnGap}; });
-    console.log(label,JSON.stringify(bt));
-    ok(bt.grid===3&&bt.gap==='12px','['+label+'] grille 3 colonnes, gap 12',bt);
-    ok(bt.tops[0]===bt.tops[1]&&bt.tops[1]===bt.tops[2],'['+label+'] 3 champs sur la même ligne',bt.tops);
-    ok(bt.h.every(h=>h===44),'['+label+'] hauteur 44 px',bt.h);
-    ok(bt.ls[1]==='Autonomie max (km)'&&bt.lh.every(h=>h<=bt.lh[0]+1),'['+label+'] libellé court, 1 ligne chacun',[bt.ls,bt.lh]);
+    ok(await p.evaluate(()=>!document.querySelector('.batt-fields')),'['+label+'] section Batterie retirée');
     await p.screenshot({path:'shot_batt_'+label+'.png'});
     await ctx.close();
   }

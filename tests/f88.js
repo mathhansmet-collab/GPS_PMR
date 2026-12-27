@@ -18,9 +18,9 @@ let fails=0; const ok=(c,m,x)=>{ if(!c){fails++;console.log('❌',m,x===undefine
   // --- Onglets
   const tabs=await p.evaluate(()=>[...document.querySelectorAll('.tabs button')].map(b=>b.textContent.trim()));
   ok(tabs.length===2&&/Naviguer/.test(tabs[0])&&/Mon Espace/.test(tabs[1]),'deux onglets : Naviguer / Mon Espace',tabs);
-  const where=await p.evaluate(()=>({navHas:['battCard','packCard','pmrProfileAcc','pmrDataCard'].filter(i=>document.querySelector('#tabMap #'+i)),spaceHas:['spaceProfile','battCard','packCard','pmrProfileAcc','pmrDataCard','spacePrac','spaceAdv','supabaseStatusText'].filter(i=>document.querySelector('#tabDirectory #'+i)),plan:!!document.querySelector('#tabMap #plannerCard'),dest:!!document.querySelector('#tabMap #destInput'),old:!!document.querySelector('.emerg-grid')}));
+  const where=await p.evaluate(()=>({navHas:['packCard','pmrProfileAcc','pmrDataCard'].filter(i=>document.querySelector('#tabMap #'+i)),spaceHas:['spaceProfile','packCard','pmrProfileAcc','pmrDataCard','spacePrac','spaceAdv','supabaseStatusText'].filter(i=>document.querySelector('#tabDirectory #'+i)),plan:!!document.querySelector('#tabMap #plannerCard'),dest:!!document.querySelector('#tabMap #destInput'),old:!!document.querySelector('.emerg-grid')}));
   ok(where.navHas.length===0&&where.plan&&where.dest,'Naviguer : recherche et itinéraire, plus de réglages',where);
-  ok(where.spaceHas.length===8,'Mon Espace : profil, batterie, hors-ligne, pratiques, réglages avancés',where);
+  ok(where.spaceHas.length===7,'Mon Espace : profil, hors-ligne, pratiques, réglages avancés',where);
   ok(!where.old,'plus de grille de boutons Signaler / Trottoir / Aide dans l\'onglet carte');
   // --- Accueil en un geste
   await p.evaluate(()=>{ localStorage.clear(); }); await p.reload(); await p.waitForFunction(()=>window.map&&map.getStyle(),null,{timeout:20000});

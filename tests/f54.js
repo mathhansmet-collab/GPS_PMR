@@ -47,7 +47,7 @@ async function mockCtx(ctx){ await ctx.route('**/*',async r=>{ const u=r.request
   const tram=await E(()=>{ const v={key:'tram',lengthM:2000,walkM:1200,timeSec:1680,alerts:[{kind:'slope',peak:6},{kind:'x'}]}; const bal={key:'balanced',label:'Équilibré',ico:'⚖️',lengthM:0,timeSec:60,alerts:[],coords:[[0,0],[0,0]],steps:[],score:100}; v.label='Tram + marche'; v.ico='🚊'; v.coords=[[0,0],[0,0]]; v.steps=[]; variants.list=[bal,v]; variants.sel=variants.list[0].key; _renderAltsNow(); return document.querySelector('#routeAlts .alt-row[data-k=tram] .alt-main small').textContent; });
   ok(tram==='28 min · 2,0 km (dont 1,2 km marche) · Pente 6 % · 2 alertes','carte Tram + marche : « 28 min · 2,0 km (dont 1,2 km marche) · Pente 6 % · N alerte »',tram);
   await E(()=>{ batt.pct=null; battLast={km:2,ascentM:0,tour:false,label:'x'}; battRender(); });
-  ok(await E(()=>document.body.textContent.includes('Renseignez votre batterie pour vérifier l\'aller-retour.')&&!document.body.textContent.includes('Indiquez votre niveau')),'message batterie raccourci');
+  ok(await E(()=>!document.body.textContent.includes('Renseignez votre batterie')&&!document.body.textContent.includes('Indiquez votre niveau')),'plus d\'invitation batterie');
   await p.screenshot({path:'/tmp/f54.png'});
   ok(errs.length===0,'aucune erreur JS',errs);
   await b.close(); console.log(fails?('ÉCHECS: '+fails):'TOUT OK'); process.exit(fails?1:0);
